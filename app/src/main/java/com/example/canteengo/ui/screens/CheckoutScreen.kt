@@ -13,6 +13,9 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,8 +55,13 @@ fun CheckoutScreen(
     onOrdersClick: () -> Unit = {}
 ) {
     var name by rememberSaveable { mutableStateOf("") }
+
     var paymentMethod by rememberSaveable {
         mutableStateOf("Cash on Pickup")
+    }
+
+    var onlineProvider by rememberSaveable {
+        mutableStateOf("GCash")
     }
 
     Column(
@@ -263,6 +272,13 @@ fun CheckoutScreen(
                             color = BrownText
                         )
 
+                        Text(
+                            "Choose how you want to pay for your order.",
+                            color = MutedBrown,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+
+                        // CASH OPTION
                         PaymentOption(
                             title = "Cash on Pickup",
                             description = "Pay at the canteen counter when your order is ready.",
@@ -274,21 +290,53 @@ fun CheckoutScreen(
 
                         HorizontalDivider(color = LightPeach)
 
+                        // ONLINE OPTION
                         PaymentOption(
-                            title = "Online Payment",
-                            description = "Pay digitally. Online payment processing will be connected later.",
+                            title = "Pay Online",
+                            description = "Choose your preferred online payment method.",
                             selected = paymentMethod == "Online Payment",
                             onClick = {
                                 paymentMethod = "Online Payment"
                             }
                         )
+
+                        // ONLINE PAYMENT PROVIDERS
+                        if (paymentMethod == "Online Payment") {
+
+                            Text(
+                                "Select Online Payment",
+                                color = BrownText,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+
+                            OnlinePaymentOption(
+                                title = "GCash",
+                                description = "Pay using GCash",
+                                icon = Icons.Outlined.AccountBalanceWallet,
+                                selected = onlineProvider == "GCash",
+                                onClick = {
+                                    onlineProvider = "GCash"
+                                }
+                            )
+
+
+                        }
                     }
                 }
 
                 // PLACE ORDER
                 Button(
                     onClick = {
-                        onPlace(name.trim(), paymentMethod)
+                        val selectedPayment = if (
+                            paymentMethod == "Cash on Pickup"
+                        ) {
+                            "Cash"
+                        } else {
+                            onlineProvider
+                        }
+
+                        onPlace(name.trim(), selectedPayment)
                     },
                     enabled = name.isNotBlank(),
                     modifier = Modifier
@@ -441,6 +489,81 @@ private fun PaymentOption(
                 description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MutedBrown
+            )
+        }
+    }
+}
+
+// ONLINE PAYMENT OPTION WITH OUTLINE ICON
+@Composable
+private fun OnlinePaymentOption(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) LightPeach else WhiteCream
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            width = if (selected) 1.5.dp else 0.7.dp,
+            color = if (selected) Orange else LightPeach
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier.size(42.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = LightPeach
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = "$title payment icon",
+                        tint = Orange,
+                        modifier = Modifier.size(23.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    title,
+                    color = BrownText,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Text(
+                    description,
+                    color = MutedBrown,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            RadioButton(
+                selected = selected,
+                onClick = onClick,
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = Orange
+                )
             )
         }
     }
