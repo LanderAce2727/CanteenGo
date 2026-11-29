@@ -42,7 +42,9 @@ fun AdminScreen(
     report: String,
     onReport: (String) -> Unit,
     onStock: (String, Int) -> Unit,
-    onStaff: () -> Unit
+    onStaff: () -> Unit,
+    foods: List<com.example.canteengo.data.FoodItem> = DemoMenu.foods,
+    isDemo: Boolean = true
 ) {
     var selectedTab by rememberSaveable {
         mutableStateOf("Dashboard")
@@ -71,11 +73,15 @@ fun AdminScreen(
 
         if (selectedTab == "Menu") {
 
-            MenuManageScreen(
-                onNavigate = { destination ->
-                    selectedTab = destination
-                }
-            )
+            if (isDemo) {
+                MenuManageScreen(onNavigate = { selectedTab = it })
+            } else {
+                CloudInventoryScreen(
+                    foods = foods,
+                    onStock = onStock,
+                    onBack = { selectedTab = "Dashboard" }
+                )
+            }
 
         } else {
 

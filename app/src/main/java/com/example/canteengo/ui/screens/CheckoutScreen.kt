@@ -129,7 +129,7 @@ fun CheckoutScreen(
                         OutlinedTextField(
                             value = name,
                             onValueChange = {
-                                name = it.take(80)
+                                name = it.take(80).take(80)
                             },
                             label = {
                                 Text("Name for pickup")
@@ -288,7 +288,6 @@ fun CheckoutScreen(
                             }
                         )
 
-                        HorizontalDivider(color = LightPeach)
 
                         // ONLINE OPTION
                         PaymentOption(

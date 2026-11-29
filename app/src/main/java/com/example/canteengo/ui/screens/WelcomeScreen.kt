@@ -144,7 +144,7 @@ fun WelcomeScreen(
             )
         ) {
             Text(
-                text = "Log In",
+                text = "Customer Login",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
@@ -170,7 +170,7 @@ fun WelcomeScreen(
             )
         ) {
             Text(
-                text = "Sign In",
+                text = "Explore local demo",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -183,7 +183,7 @@ fun WelcomeScreen(
             onClick = onStaff
         ) {
             Text(
-                text = "Staff / Admin Login",
+                text = "Admin Login",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = DarkOrange
@@ -201,7 +201,7 @@ fun WelcomeScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "CANTEEN PRE-ORDER & E-WALLET HUB",
+            text = "CAMPUS PRE-ORDER • CASH ON PICKUP",
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,

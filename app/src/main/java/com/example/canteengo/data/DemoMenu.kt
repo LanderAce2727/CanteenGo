@@ -4,6 +4,15 @@ package com.example.canteengo.data
 import com.example.canteengo.R
 import java.util.Locale
 
+/** Display assets do not change IDs, names or prices returned by the backend. */
+fun foodImage(id: String): Int? = when (id) {
+    "chicken", "chicken-meal", "chicken_meal" -> R.drawable.chicken_meal
+    "pancit", "special-pancit", "special_pancit" -> R.drawable.special_pancit
+    "iced-coffee", "iced_coffee" -> R.drawable.iced_coffee
+    "siomai-rice", "siomai_rice" -> R.drawable.siomai
+    else -> null
+}
+
 data class FoodItem(
     val id: String,
     val name: String,
@@ -11,7 +20,7 @@ data class FoodItem(
     val category: String,
     val priceCentavos: Int,
     val emoji: String,
-    val imageRes: Int? = null
+    val imageRes: Int? = foodImage(id)
 )
 
 data class CartItem(val food: FoodItem, val quantity: Int) {

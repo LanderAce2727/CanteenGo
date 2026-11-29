@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import com.example.canteengo.R
+import com.example.canteengo.data.LoginPortal
 import com.example.canteengo.ui.theme.CanteenGoTheme
 
 // CanteenGo Peach Café palette
@@ -37,18 +38,19 @@ fun LoginScreen(
     onLogin: (String, String) -> Unit,
     onGuest: () -> Unit,
     onSignUp: () -> Unit,
-    onForgotPassword: () -> Unit = {}
+    onForgotPassword: (() -> Unit)? = null,
+    busy: Boolean = false,
+    portal: LoginPortal = LoginPortal.CUSTOMER
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(PeachBackground)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).imePadding()
             .padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -66,7 +68,7 @@ fun LoginScreen(
 
         // HEADER
         Text(
-            text = "Welcome back!",
+            text = portal.title,
             fontSize = 27.sp,
             fontWeight = FontWeight.Bold,
             color = BrownText
@@ -75,7 +77,7 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "Sign in to continue",
+            text = if (portal == LoginPortal.ADMIN) "For administrators and canteen staff" else "Sign in to order your campus favorites",
             fontSize = 14.sp,
             color = MutedBrown
         )
@@ -103,7 +105,6 @@ fun LoginScreen(
                     value = username,
                     onValueChange = {
                         username = it
-                        errorMessage = ""
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Username") },
@@ -127,7 +128,6 @@ fun LoginScreen(
                     value = password,
                     onValueChange = {
                         password = it
-                        errorMessage = ""
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Password") },
@@ -161,8 +161,8 @@ fun LoginScreen(
                     )
                 )
 
-                // FORGOT PASSWORD
-                Row(
+                // Show recovery only when a real recovery action is provided.
+                if (onForgotPassword != null) Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
@@ -177,30 +177,12 @@ fun LoginScreen(
                     }
                 }
 
-                // ERROR MESSAGE
-                if (errorMessage.isNotEmpty()) {
-                    Text(
-                        text = errorMessage,
-                        color = Color.Red,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // LOGIN BUTTON
                 Button(
-                    onClick = {
-                        if (username.isBlank() || password.isBlank()) {
-                            errorMessage = "Please enter your username and password."
-                        } else {
-                            errorMessage = ""
-                            onLogin(username.trim(), password)
-                        }
-                    },
+                    enabled = !busy,
+                    onClick = { onLogin(username.trim(), password) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
@@ -213,7 +195,7 @@ fun LoginScreen(
                     )
                 ) {
                     Text(
-                        text = "Log In",
+                        text = portal.title,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -263,7 +245,7 @@ fun LoginScreen(
                     )
                 ) {
                     Text(
-                        text = "Continue as Guest",
+                        text = "Back to welcome",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -273,8 +255,8 @@ fun LoginScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // SIGN UP LINK
-        Row(
+        // Customer registration only; privileged accounts are provisioned separately.
+        if (portal == LoginPortal.CUSTOMER) Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -308,7 +290,15 @@ fun LoginScreen(
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true)
+@Preview(name = "Admin login", showBackground = true, widthDp = 393, heightDp = 852)
+@Composable
+private fun AdminLoginScreenPreview() {
+    CanteenGoTheme {
+        LoginScreen(onLogin = { _, _ -> }, onGuest = {}, onSignUp = {}, portal = LoginPortal.ADMIN)
+    }
+}
+
+@Preview(name = "Customer login", showBackground = true, showSystemUi = true)
 @Composable
 private fun LoginScreenPreview() {
     CanteenGoTheme {

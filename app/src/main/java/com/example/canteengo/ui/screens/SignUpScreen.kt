@@ -31,11 +31,10 @@ private val LightPeach = Color(0xFFFFE2C2)
 
 @Composable
 fun SignUpScreen(
-    onSignUp: (String, String, String, String) -> Unit,
-    onLogin: () -> Unit
+    onSignUp: (String, String) -> Unit,
+    onLogin: () -> Unit,
+    busy: Boolean = false
 ) {
-    var fullName by remember { mutableStateOf("") }
-    var studentId by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -48,7 +47,7 @@ fun SignUpScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(PeachBackground)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).imePadding()
             .padding(horizontal = 25.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -57,7 +56,7 @@ fun SignUpScreen(
 
         // HEADER
         Text(
-            text = "Create an account",
+            text = "Customer Sign Up",
             fontSize = 27.sp,
             fontWeight = FontWeight.Bold,
             color = BrownText
@@ -91,54 +90,6 @@ fun SignUpScreen(
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-
-                // FULL NAME
-                OutlinedTextField(
-                    value = fullName,
-                    onValueChange = {
-                        fullName = it
-                        errorMessage = ""
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Full Name") },
-                    placeholder = { Text("Enter your full name") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(13.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Orange,
-                        unfocusedBorderColor = LightPeach,
-                        focusedLabelColor = Orange,
-                        cursorColor = Orange,
-                        focusedContainerColor = WhiteCream,
-                        unfocusedContainerColor = WhiteCream
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(13.dp))
-
-                // STUDENT ID
-                OutlinedTextField(
-                    value = studentId,
-                    onValueChange = {
-                        studentId = it
-                        errorMessage = ""
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Student ID") },
-                    placeholder = { Text("Enter your student ID") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(13.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Orange,
-                        unfocusedBorderColor = LightPeach,
-                        focusedLabelColor = Orange,
-                        cursorColor = Orange,
-                        focusedContainerColor = WhiteCream,
-                        unfocusedContainerColor = WhiteCream
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(13.dp))
 
                 // USERNAME
                 OutlinedTextField(
@@ -264,17 +215,12 @@ fun SignUpScreen(
 
                 // SIGN UP BUTTON
                 Button(
+                    enabled = !busy,
                     onClick = {
                         when {
-                            fullName.isBlank() ||
-                                    studentId.isBlank() ||
-                                    username.isBlank() ||
-                                    password.isBlank() ||
-                                    confirmPassword.isBlank() -> {
-                                errorMessage =
-                                    "Please fill in all fields."
+                            !username.trim().matches(Regex("[a-z0-9][a-z0-9_.-]{2,39}")) -> {
+                                errorMessage = "Use 3–40 lowercase letters, numbers, dots, underscores or hyphens."
                             }
-
                             password != confirmPassword -> {
                                 errorMessage =
                                     "Passwords do not match."
@@ -284,8 +230,6 @@ fun SignUpScreen(
                                 errorMessage = ""
 
                                 onSignUp(
-                                    fullName.trim(),
-                                    studentId.trim(),
                                     username.trim(),
                                     password
                                 )
@@ -329,7 +273,7 @@ fun SignUpScreen(
                 onClick = onLogin
             ) {
                 Text(
-                    text = "Log in",
+                    text = "Customer Login",
                     color = DarkOrange,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
@@ -355,7 +299,7 @@ fun SignUpScreen(
 private fun SignUpScreenPreview() {
     CanteenGoTheme {
         SignUpScreen(
-            onSignUp = { _, _, _, _ -> },
+            onSignUp = { _, _ -> },
             onLogin = {}
         )
     }

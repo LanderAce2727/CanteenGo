@@ -30,6 +30,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.canteengo.R
+import com.example.canteengo.data.DemoMenu
+import com.example.canteengo.data.FoodItem
+import com.example.canteengo.data.php
 import com.example.canteengo.ui.theme.CanteenGoTheme
 
 
@@ -44,7 +47,8 @@ private val LightPeach = Color(0xFFFFE2C2)
 @Composable
 fun HomeScreen(
     studentName: String = "Student",
-    walletBalance: String = "₱250.00",
+    foods: List<FoodItem> = DemoMenu.foods,
+    onCategory: (String) -> Unit = {},
     onMenuClick: () -> Unit = {},
     onCartClick: () -> Unit = {},
     onOrdersClick: () -> Unit = {},
@@ -119,7 +123,7 @@ fun HomeScreen(
                         .padding(20.dp)
                 ) {
                     Text(
-                        text = "MY E-WALLET BALANCE",
+                        text = "CASH ON PICKUP",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.sp,
@@ -129,7 +133,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = walletBalance,
+                        text = "Pay at the counter",
                         fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -138,7 +142,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(5.dp))
 
                     Text(
-                        text = "CanteenGo Wallet",
+                        text = "Order ahead and collect when ready",
                         fontSize = 13.sp,
                         color = Color.White.copy(alpha = 0.9f)
                     )
@@ -164,19 +168,19 @@ fun HomeScreen(
                 CategoryItem(
                     icon = Icons.Outlined.Restaurant,
                     label = "Meals",
-                    onClick = onMenuClick
+                    onClick = { onCategory("Meals") }
                 )
 
                 CategoryItem(
                     icon = Icons.Outlined.LocalDrink,
                     label = "Drinks",
-                    onClick = onMenuClick
+                    onClick = { onCategory("Drinks") }
                 )
 
                 CategoryItem(
                     icon = Icons.Outlined.Fastfood,
                     label = "Snacks",
-                    onClick = onMenuClick
+                    onClick = { onCategory("Snacks") }
                 )
 
 //                CategoryItem(
@@ -212,52 +216,25 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // FIRST ROW
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                FoodCard(
-                    imageRes = R.drawable.chicken_meal,
-                    name = "Chicken Meal",
-                    price = "₱45.00",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onFoodClick("Chicken Meal") }
-                )
-
-                FoodCard(
-                    imageRes = R.drawable.special_pancit,
-                    name = "Special Pancit",
-                    price = "₱40.00",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onFoodClick("Special Pancit") }
-                )
+            if (foods.isEmpty()) {
+                Text("No food is available right now. Refresh to check again.", color = MutedBrown)
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // SECOND ROW
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                FoodCard(
-                    imageRes = R.drawable.iced_coffee,
-                    name = "Iced Coffee",
-                    price = "₱45.00",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onFoodClick("Iced Coffee") }
-                )
-
-                FoodCard(
-                    imageRes = R.drawable.siomai,
-                    name = "Siomai Rice",
-                    price = "₱45.00",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onFoodClick("Siomai Rice") }
-                )
+            foods.take(4).chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { food ->
+                        FoodCard(
+                            imageRes = food.imageRes,
+                            name = food.name,
+                            price = php(food.priceCentavos),
+                            emoji = food.emoji,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onFoodClick(food.id) }
+                        )
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(12.dp))
             }
-
             Spacer(modifier = Modifier.height(24.dp))
         }
 
@@ -392,9 +369,10 @@ private fun RowScope.CategoryItem(
 // FOOD CARD
 @Composable
 private fun FoodCard(
-    imageRes: Int,
+    imageRes: Int?,
     name: String,
     price: String,
+    emoji: String = "🍽️",
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -411,15 +389,19 @@ private fun FoodCard(
         Column(
             modifier = Modifier.padding(12.dp)
         ) {
-            Image(
-                painter = painterResource(id = imageRes),
-                contentDescription = name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp)
-                    .clip(RoundedCornerShape(13.dp))
-            )
+            if (imageRes != null) {
+                Image(
+                    painter = painterResource(id = imageRes),
+                    contentDescription = name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(13.dp))
+                )
+            } else {
+                Box(Modifier.fillMaxWidth().height(120.dp).background(LightPeach, RoundedCornerShape(13.dp)),
+                    contentAlignment = Alignment.Center) {
+                    Text(emoji, fontSize = 44.sp)
+                }
+            }
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -447,8 +429,7 @@ private fun FoodCard(
 private fun HomeScreenPreview() {
     CanteenGoTheme {
         HomeScreen(
-            studentName = "Alex",
-            walletBalance = "₱250.00"
+            studentName = "Alex"
         )
     }
 }

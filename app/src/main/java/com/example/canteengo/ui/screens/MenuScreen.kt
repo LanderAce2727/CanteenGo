@@ -50,14 +50,14 @@ fun MenuScreen(
     val categories = listOf(
         "All",
         "Meals",
-        "Drinks"
+        "Drinks",
+        "Snacks"
     )
 
 
 
     val foods = menu.filter { food ->
-        food.imageRes != null &&
-                (category == "All" || food.category == category) &&
+        (category == "All" || food.category == category) &&
                 food.name.contains(query, ignoreCase = true)
     }
 
