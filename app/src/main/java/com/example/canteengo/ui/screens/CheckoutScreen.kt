@@ -1,4 +1,3 @@
-
 package com.example.canteengo.ui.screens
 
 import androidx.compose.foundation.Image
@@ -14,8 +13,8 @@ import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.CreditCard
-import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,13 +55,38 @@ fun CheckoutScreen(
 ) {
     var name by rememberSaveable { mutableStateOf("") }
 
-    var paymentMethod by rememberSaveable {
-        mutableStateOf("Cash on Pickup")
+    var fulfillmentMode by rememberSaveable {
+        mutableStateOf("Pick Up")
     }
 
-    var onlineProvider by rememberSaveable {
-        mutableStateOf("GCash")
+    var selectedLocation by rememberSaveable {
+        mutableStateOf("")
     }
+
+    var locationOther by rememberSaveable {
+        mutableStateOf("")
+    }
+
+    var additionalInstructions by rememberSaveable {
+        mutableStateOf("")
+    }
+
+    var paymentMethod by rememberSaveable {
+        mutableStateOf("Cash")
+    }
+
+    var locationExpanded by remember {
+        mutableStateOf(false)
+    }
+
+    val locations = listOf(
+        "AB Building",
+        "IC Building",
+        "ILLEEG",
+        "ITED",
+        "Complex",
+        "Other"
+    )
 
     Column(
         modifier = Modifier
@@ -107,7 +131,7 @@ fun CheckoutScreen(
 
             } else {
 
-                // PICKUP INFORMATION
+                // RECEIVER INFORMATION
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -120,7 +144,7 @@ fun CheckoutScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            "Pickup Information",
+                            "Receiver Information",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = BrownText
@@ -129,24 +153,191 @@ fun CheckoutScreen(
                         OutlinedTextField(
                             value = name,
                             onValueChange = {
-                                name = it.take(80).take(80)
+                                name = it.take(80)
                             },
                             label = {
-                                Text("Name for pickup")
+                                Text("Name of Receiver")
                             },
                             placeholder = {
-                                Text("Enter your name")
+                                Text("Enter receiver's name")
                             },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
                         )
 
+                        // PICK UP OR DROP-OFF
                         Text(
-                            "Pickup location: Canteen counter",
-                            color = MutedBrown,
-                            style = MaterialTheme.typography.bodySmall
+                            "Mode of Receiving Order",
+                            color = BrownText,
+                            fontWeight = FontWeight.SemiBold
                         )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            FulfillmentOption(
+                                title = "Pick Up",
+                                description = "At the canteen",
+                                icon = Icons.Outlined.ShoppingCart,
+                                selected = fulfillmentMode == "Pick Up",
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    fulfillmentMode = "Pick Up"
+                                    selectedLocation = ""
+                                    locationOther = ""
+                                    additionalInstructions = ""
+                                }
+                            )
+
+                            FulfillmentOption(
+                                title = "Drop-off",
+                                description = "Deliver to location",
+                                icon = Icons.Outlined.LocationOn,
+                                selected = fulfillmentMode == "Drop-off",
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    fulfillmentMode = "Drop-off"
+                                }
+                            )
+                        }
+
+                        // PICKUP INFORMATION
+                        if (fulfillmentMode == "Pick Up") {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = LightPeach
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.LocationOn,
+                                        contentDescription = null,
+                                        tint = Orange
+                                    )
+
+                                    Spacer(modifier = Modifier.width(8.dp))
+
+                                    Text(
+                                        "Pickup location: Canteen counter",
+                                        color = BrownText,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                        }
+
+                        // DROP-OFF INFORMATION
+                        if (fulfillmentMode == "Drop-off") {
+
+                            Text(
+                                "Drop-off Location",
+                                color = BrownText,
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Box(
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        locationExpanded = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = BrownText
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.LocationOn,
+                                            contentDescription = null,
+                                            tint = Orange
+                                        )
+
+                                        Spacer(modifier = Modifier.width(8.dp))
+
+                                        Text(
+                                            selectedLocation.ifBlank {
+                                                "Select drop-off location"
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+
+                                DropdownMenu(
+                                    expanded = locationExpanded,
+                                    onDismissRequest = {
+                                        locationExpanded = false
+                                    },
+                                    modifier = Modifier.background(WhiteCream)
+                                ) {
+                                    locations.forEach { location ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    location,
+                                                    color = BrownText
+                                                )
+                                            },
+                                            onClick = {
+                                                selectedLocation = location
+                                                locationExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (selectedLocation == "Other") {
+                                OutlinedTextField(
+                                    value = locationOther,
+                                    onValueChange = {
+                                        locationOther = it.take(150)
+                                    },
+                                    label = {
+                                        Text("Specify Location")
+                                    },
+                                    placeholder = {
+                                        Text("Enter your location")
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                            }
+
+                            OutlinedTextField(
+                                value = additionalInstructions,
+                                onValueChange = {
+                                    additionalInstructions = it.take(250)
+                                },
+                                label = {
+                                    Text("Additional Instructions (Optional)")
+                                },
+                                placeholder = {
+                                    Text("e.g. Near the entrance, beside the stairs...")
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                minLines = 2,
+                                maxLines = 4
+                            )
+
+                            Text(
+                                "Please provide details to help staff locate the receiver.",
+                                color = MutedBrown,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
                 }
 
@@ -280,46 +471,65 @@ fun CheckoutScreen(
 
                         // CASH OPTION
                         PaymentOption(
-                            title = "Cash on Pickup",
-                            description = "Pay at the canteen counter when your order is ready.",
-                            selected = paymentMethod == "Cash on Pickup",
+                            title = "Cash",
+                            description = if (fulfillmentMode == "Pick Up") {
+                                "Pay at the canteen counter when you collect your order."
+                            } else {
+                                "Pay in cash when your order is delivered."
+                            },
+                            selected = paymentMethod == "Cash",
                             onClick = {
-                                paymentMethod = "Cash on Pickup"
+                                paymentMethod = "Cash"
                             }
                         )
 
-
-                        // ONLINE OPTION
+                        // GCASH OPTION
                         PaymentOption(
-                            title = "Pay Online",
-                            description = "Choose your preferred online payment method.",
-                            selected = paymentMethod == "Online Payment",
+                            title = "GCash",
+                            description = "Pay online using GCash.",
+                            selected = paymentMethod == "GCash",
                             onClick = {
-                                paymentMethod = "Online Payment"
+                                paymentMethod = "GCash"
                             }
                         )
 
-                        // ONLINE PAYMENT PROVIDERS
-                        if (paymentMethod == "Online Payment") {
+                        // GCASH INFORMATION PLACEHOLDER
+                        if (paymentMethod == "GCash") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = LightPeach
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.AccountBalanceWallet,
+                                        contentDescription = "GCash",
+                                        tint = Orange,
+                                        modifier = Modifier.size(36.dp)
+                                    )
 
-                            Text(
-                                "Select Online Payment",
-                                color = BrownText,
-                                fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.titleSmall
-                            )
+                                    Text(
+                                        "GCash Payment",
+                                        color = BrownText,
+                                        fontWeight = FontWeight.Bold
+                                    )
 
-                            OnlinePaymentOption(
-                                title = "GCash",
-                                description = "Pay using GCash",
-                                icon = Icons.Outlined.AccountBalanceWallet,
-                                selected = onlineProvider == "GCash",
-                                onClick = {
-                                    onlineProvider = "GCash"
+                                    Text(
+                                        "GCash payment and QR code will be available once the payment API is connected.",
+                                        color = MutedBrown,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    )
                                 }
-                            )
-
-
+                            }
                         }
                     }
                 }
@@ -327,17 +537,24 @@ fun CheckoutScreen(
                 // PLACE ORDER
                 Button(
                     onClick = {
-                        val selectedPayment = if (
-                            paymentMethod == "Cash on Pickup"
-                        ) {
-                            "Cash"
-                        } else {
-                            onlineProvider
-                        }
+                        val selectedPayment = paymentMethod
 
-                        onPlace(name.trim(), selectedPayment)
+                        onPlace(
+                            name.trim(),
+                            selectedPayment
+                        )
                     },
-                    enabled = name.isNotBlank(),
+                    enabled = name.isNotBlank() &&
+                            (
+                                    fulfillmentMode == "Pick Up" ||
+                                            (
+                                                    selectedLocation.isNotBlank() &&
+                                                            (
+                                                                    selectedLocation != "Other" ||
+                                                                            locationOther.isNotBlank()
+                                                                    )
+                                                    )
+                                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
@@ -425,24 +642,64 @@ fun CheckoutScreen(
                 )
             )
 
-            NavigationBarItem(
-                selected = false,
-                onClick = onOrdersClick,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Outlined.ReceiptLong,
-                        contentDescription = "Orders"
-                    )
-                },
-                label = {
-                    Text("Orders")
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Orange,
-                    selectedTextColor = Orange,
-                    indicatorColor = LightPeach,
-                    unselectedIconColor = MutedBrown,
-                    unselectedTextColor = MutedBrown
+        }
+    }
+}
+
+// PICK UP / DROP-OFF OPTION
+@Composable
+private fun FulfillmentOption(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = modifier
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) LightPeach else WhiteCream
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            width = if (selected) 1.5.dp else 0.7.dp,
+            color = if (selected) Orange else LightPeach
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = Orange,
+                modifier = Modifier.size(26.dp)
+            )
+
+            Text(
+                title,
+                color = BrownText,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                description,
+                color = MutedBrown,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+
+            RadioButton(
+                selected = selected,
+                onClick = onClick,
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = Orange
                 )
             )
         }
@@ -488,81 +745,6 @@ private fun PaymentOption(
                 description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MutedBrown
-            )
-        }
-    }
-}
-
-// ONLINE PAYMENT OPTION WITH OUTLINE ICON
-@Composable
-private fun OnlinePaymentOption(
-    title: String,
-    description: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) LightPeach else WhiteCream
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            width = if (selected) 1.5.dp else 0.7.dp,
-            color = if (selected) Orange else LightPeach
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                modifier = Modifier.size(42.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = LightPeach
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = "$title payment icon",
-                        tint = Orange,
-                        modifier = Modifier.size(23.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    title,
-                    color = BrownText,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Text(
-                    description,
-                    color = MutedBrown,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            RadioButton(
-                selected = selected,
-                onClick = onClick,
-                colors = RadioButtonDefaults.colors(
-                    selectedColor = Orange
-                )
             )
         }
     }

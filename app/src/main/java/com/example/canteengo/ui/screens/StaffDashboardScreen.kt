@@ -21,6 +21,11 @@ import com.example.canteengo.data.Order
 import com.example.canteengo.data.OrderStatus
 import com.example.canteengo.data.php
 import com.example.canteengo.ui.theme.CanteenGoTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.Icon
 
 private val StaffPeach = Color(0xFFFFF0DC)
 private val StaffOrange = Color(0xFFE87524)
@@ -35,8 +40,8 @@ fun StaffDashboardScreen(
     orders: List<Order>,
     onAdvance: (String) -> Unit
 ) {
-    var showHistory by rememberSaveable {
-        mutableStateOf(false)
+    var selectedTab by rememberSaveable {
+        mutableStateOf(0)
     }
 
     val activeOrders = orders.filter {
@@ -47,10 +52,130 @@ fun StaffDashboardScreen(
         it.status == OrderStatus.COMPLETED
     }
 
-    val displayed = orders.filter {
-        (it.status == OrderStatus.COMPLETED) == showHistory
-    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(StaffPeach)
+    ) {
 
+        // MAIN CONTENT - SCROLLABLE
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+
+            when (selectedTab) {
+
+                // DASHBOARD
+                0 -> StaffOverviewScreen(
+                    orders = orders,
+                    activeOrders = activeOrders,
+                    completedOrders = completedOrders
+                )
+
+                // ACTIVE ORDERS
+                1 -> StaffOrdersScreen(
+                    orders = activeOrders,
+                    onAdvance = onAdvance
+                )
+
+                // HISTORY
+                2 -> StaffHistoryScreen(
+                    orders = completedOrders,
+                    onAdvance = onAdvance
+                )
+            }
+        }
+
+        // FIXED BOTTOM NAVIGATION
+        NavigationBar(
+            containerColor = StaffCream,
+            tonalElevation = 0.dp
+        ) {
+
+            NavigationBarItem(
+                selected = selectedTab == 0,
+                onClick = {
+                    selectedTab = 0
+                },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Home,
+                        contentDescription = "Dashboard"
+                    )
+                },
+                label = {
+                    Text("Dashboard")
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = StaffOrange,
+                    selectedTextColor = StaffOrange,
+                    indicatorColor = StaffLightPeach,
+                    unselectedIconColor = StaffMutedBrown,
+                    unselectedTextColor = StaffMutedBrown
+                )
+            )
+
+            NavigationBarItem(
+                selected = selectedTab == 1,
+                onClick = {
+                    selectedTab = 1
+                },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.ReceiptLong,
+                        contentDescription = "Orders"
+                    )
+                },
+                label = {
+                    Text("Orders")
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = StaffOrange,
+                    selectedTextColor = StaffOrange,
+                    indicatorColor = StaffLightPeach,
+                    unselectedIconColor = StaffMutedBrown,
+                    unselectedTextColor = StaffMutedBrown
+                )
+            )
+
+            NavigationBarItem(
+                selected = selectedTab == 2,
+                onClick = {
+                    selectedTab = 2
+                },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.History,
+                        contentDescription = "History"
+                    )
+                },
+                label = {
+                    Text("History")
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = StaffOrange,
+                    selectedTextColor = StaffOrange,
+                    indicatorColor = StaffLightPeach,
+                    unselectedIconColor = StaffMutedBrown,
+                    unselectedTextColor = StaffMutedBrown
+                )
+            )
+        }
+    }
+}
+
+// =====================================================
+// DASHBOARD OVERVIEW
+// =====================================================
+
+@Composable
+private fun StaffOverviewScreen(
+    orders: List<Order>,
+    activeOrders: List<Order>,
+    completedOrders: List<Order>
+) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -65,21 +190,23 @@ fun StaffDashboardScreen(
         // HEADER
         item {
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(
+                    modifier = Modifier.height(8.dp)
+                )
 
                 Text(
-                    text = "Staff Dashboard",
+                    "Staff Dashboard",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = StaffBrown
                 )
 
                 Text(
-                    text = "Manage student orders and pickup status.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = StaffMutedBrown
+                    "Overview of today's orders.",
+                    color = StaffMutedBrown,
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
         }
@@ -122,170 +249,244 @@ fun StaffDashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+            }
+        }
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = StaffOrange
-                    ),
-                    elevation = CardDefaults.cardElevation(
-                        defaultElevation = 0.dp
-                    )
+        // COMPLETED ORDERS SUMMARY
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = StaffOrange
+                ),
+                elevation = CardDefaults.cardElevation(
+                    defaultElevation = 0.dp
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Column {
-                            Text(
-                                "Collected Orders",
-                                color = Color.White.copy(alpha = 0.85f),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-
-                            Text(
-                                completedOrders.size.toString(),
-                                color = Color.White,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        Text(
+                            "Completed Orders",
+                            color = Color.White.copy(alpha = 0.85f),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
 
                         Text(
-                            "✓",
+                            completedOrders.size.toString(),
                             color = Color.White,
-                            style = MaterialTheme.typography.headlineLarge
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold
                         )
                     }
+
+                    Text(
+                        "✓",
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineLarge
+                    )
                 }
             }
         }
 
-        // ORDER SECTION
+        // RECENT ORDERS
         item {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    if (showHistory) "Order History" else "Incoming Orders",
+                    "Recent Orders",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = StaffBrown
                 )
 
                 Text(
-                    if (showHistory)
-                        "Previously completed orders"
-                    else
-                        "Review and update current orders",
+                    "Latest orders received",
                     color = StaffMutedBrown,
                     style = MaterialTheme.typography.bodySmall
                 )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = !showHistory,
-                        onClick = {
-                            showHistory = false
-                        },
-                        label = {
-                            Text("Active Orders")
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = StaffLightPeach,
-                            selectedLabelColor = StaffDarkOrange
-                        )
-                    )
-
-                    FilterChip(
-                        selected = showHistory,
-                        onClick = {
-                            showHistory = true
-                        },
-                        label = {
-                            Text("History")
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = StaffLightPeach,
-                            selectedLabelColor = StaffDarkOrange
-                        )
-                    )
-                }
             }
         }
 
-        // EMPTY STATE
-        if (displayed.isEmpty()) {
+        if (orders.isEmpty()) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = StaffCream
-                    ),
-                    elevation = CardDefaults.cardElevation(
-                        defaultElevation = 0.dp
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            if (showHistory) "📋" else "🍽️",
-                            style = MaterialTheme.typography.headlineLarge
-                        )
+                StaffEmptyCard(
+                    title = "No orders yet",
+                    message = "New student orders will appear here."
+                )
+            }
+        } else {
+            items(
+                orders.take(3),
+                key = { it.number }
+            ) { order ->
 
-                        Text(
-                            if (showHistory)
-                                "No completed orders yet"
-                            else
-                                "No active orders yet",
-                            fontWeight = FontWeight.Bold,
-                            color = StaffBrown
-                        )
-
-                        Text(
-                            if (showHistory)
-                                "Completed orders will appear here."
-                            else
-                                "Orders from students will appear here.",
-                            color = StaffMutedBrown,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
+                StaffRecentOrderCard(order)
             }
         }
 
-        // ORDER CARDS
-        items(
-            displayed,
-            key = { order -> order.number }
-        ) { order ->
-
-            StaffOrderCard(
-                order = order,
-                onAdvance = onAdvance
-            )
-        }
-
+        // BOTTOM SPACING
         item {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(
+                modifier = Modifier.height(12.dp)
+            )
         }
     }
 }
 
-// OVERVIEW CARD
+// =====================================================
+// ACTIVE ORDERS
+// =====================================================
+
+@Composable
+private fun StaffOrdersScreen(
+    orders: List<Order>,
+    onAdvance: (String) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(StaffPeach),
+        contentPadding = PaddingValues(
+            horizontal = 20.dp,
+            vertical = 20.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+
+        item {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Spacer(
+                    modifier = Modifier.height(8.dp)
+                )
+
+                Text(
+                    "Incoming Orders",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = StaffBrown
+                )
+
+                Text(
+                    "Review and update current orders.",
+                    color = StaffMutedBrown
+                )
+            }
+        }
+
+        if (orders.isEmpty()) {
+            item {
+                StaffEmptyCard(
+                    title = "No active orders",
+                    message = "Orders from students will appear here."
+                )
+            }
+        } else {
+            items(
+                orders,
+                key = { it.number }
+            ) { order ->
+
+                StaffOrderCard(
+                    order = order,
+                    onAdvance = onAdvance
+                )
+            }
+        }
+
+        item {
+            Spacer(
+                modifier = Modifier.height(12.dp)
+            )
+        }
+    }
+}
+
+// =====================================================
+// ORDER HISTORY
+// =====================================================
+
+@Composable
+private fun StaffHistoryScreen(
+    orders: List<Order>,
+    onAdvance: (String) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(StaffPeach),
+        contentPadding = PaddingValues(
+            horizontal = 20.dp,
+            vertical = 20.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+
+        item {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Spacer(
+                    modifier = Modifier.height(8.dp)
+                )
+
+                Text(
+                    "Order History",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = StaffBrown
+                )
+
+                Text(
+                    "Previously completed orders.",
+                    color = StaffMutedBrown
+                )
+            }
+        }
+
+        if (orders.isEmpty()) {
+            item {
+                StaffEmptyCard(
+                    title = "No completed orders",
+                    message = "Completed orders will appear here."
+                )
+            }
+        } else {
+            items(
+                orders,
+                key = { it.number }
+            ) { order ->
+
+                StaffOrderCard(
+                    order = order,
+                    onAdvance = onAdvance
+                )
+            }
+        }
+
+        item {
+            Spacer(
+                modifier = Modifier.height(12.dp)
+            )
+        }
+    }
+}
+
+// =====================================================
+// SUMMARY CARD
+// =====================================================
+
 @Composable
 private fun StaffSummaryCard(
     title: String,
@@ -305,7 +506,10 @@ private fun StaffSummaryCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp, horizontal = 10.dp),
+                .padding(
+                    vertical = 16.dp,
+                    horizontal = 10.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -325,7 +529,88 @@ private fun StaffSummaryCard(
     }
 }
 
+// =====================================================
+// RECENT ORDER CARD
+// =====================================================
+
+@Composable
+private fun StaffRecentOrderCard(
+    order: Order
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = StaffCream
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 0.dp
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "ORDER #${order.number}",
+                        fontWeight = FontWeight.Bold,
+                        color = StaffBrown
+                    )
+
+                    Text(
+                        order.customer,
+                        color = StaffMutedBrown,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                StaffStatusBadge(order.status)
+            }
+
+            HorizontalDivider(
+                color = StaffLightPeach
+            )
+
+            Text(
+                "${order.items.sumOf { it.quantity }} item(s)",
+                color = StaffMutedBrown,
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Total",
+                    fontWeight = FontWeight.SemiBold,
+                    color = StaffBrown
+                )
+
+                Text(
+                    php(order.totalCentavos),
+                    fontWeight = FontWeight.Bold,
+                    color = StaffOrange
+                )
+            }
+        }
+    }
+}
+
+// =====================================================
 // ORDER CARD
+// =====================================================
+
 @Composable
 private fun StaffOrderCard(
     order: Order,
@@ -361,7 +646,7 @@ private fun StaffOrderCard(
                     )
 
                     Text(
-                        "Pickup for ${order.customer}",
+                        "Order for ${order.customer}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = StaffMutedBrown
                     )
@@ -374,7 +659,7 @@ private fun StaffOrderCard(
                 color = StaffLightPeach
             )
 
-            // ORDER ITEMS
+            // ITEMS
             Text(
                 "Order Items",
                 fontWeight = FontWeight.SemiBold,
@@ -388,15 +673,12 @@ private fun StaffOrderCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            "${item.quantity} × ${item.food.name}",
-                            color = StaffBrown,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
+                    Text(
+                        "${item.quantity} × ${item.food.name}",
+                        modifier = Modifier.weight(1f),
+                        color = StaffBrown,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
 
                     Text(
                         php(item.totalCentavos),
@@ -452,10 +734,10 @@ private fun StaffOrderCard(
                                 "Start Preparing"
 
                             OrderStatus.READY ->
-                                "Mark Ready for Pickup"
+                                "Mark Ready"
 
                             OrderStatus.COMPLETED ->
-                                "Confirm Collected"
+                                "Confirm Completed"
 
                             OrderStatus.PLACED ->
                                 "Order Placed"
@@ -481,7 +763,56 @@ private fun StaffOrderCard(
     }
 }
 
+// =====================================================
+// EMPTY STATE
+// =====================================================
+
+@Composable
+private fun StaffEmptyCard(
+    title: String,
+    message: String
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = StaffCream
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 0.dp
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                "🍽️",
+                style = MaterialTheme.typography.headlineLarge
+            )
+
+            Text(
+                title,
+                fontWeight = FontWeight.Bold,
+                color = StaffBrown
+            )
+
+            Text(
+                message,
+                color = StaffMutedBrown,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+}
+
+// =====================================================
 // STATUS BADGE
+// =====================================================
+
 @Composable
 private fun StaffStatusBadge(
     status: OrderStatus
@@ -503,7 +834,10 @@ private fun StaffStatusBadge(
     }
 }
 
+// =====================================================
 // PREVIEW
+// =====================================================
+
 @Preview(
     name = "Staff Dashboard",
     showBackground = true,
@@ -513,6 +847,7 @@ private fun StaffStatusBadge(
 )
 @Composable
 private fun StaffDashboardScreenPreview() {
+
     val sampleOrders = listOf(
         Order(
             "1001",
@@ -523,6 +858,7 @@ private fun StaffDashboardScreenPreview() {
             ),
             OrderStatus.PLACED
         ),
+
         Order(
             "1002",
             "Juan",
@@ -531,6 +867,7 @@ private fun StaffDashboardScreenPreview() {
             ),
             OrderStatus.PREPARING
         ),
+
         Order(
             "1003",
             "Alex",
@@ -539,6 +876,7 @@ private fun StaffDashboardScreenPreview() {
             ),
             OrderStatus.READY
         ),
+
         Order(
             "1004",
             "Sam",

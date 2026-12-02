@@ -110,21 +110,6 @@ fun CartScreen(
                     )
                 )
 
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onOrdersClick,
-                    icon = {
-                        Icon(Icons.Outlined.ReceiptLong, contentDescription = "Orders")
-                    },
-                    label = { Text("Orders") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = CartOrange,
-                        selectedTextColor = CartOrange,
-                        indicatorColor = CartLightPeach,
-                        unselectedIconColor = CartMutedBrown,
-                        unselectedTextColor = CartMutedBrown
-                    )
-                )
             }
         }
     ) { innerPadding ->

@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
@@ -13,9 +12,11 @@ import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -50,12 +51,12 @@ fun AdminScreen(
         mutableStateOf("Dashboard")
     }
 
-    val totalValue = orders.sumOf {
-        it.totalCentavos
-    }
-
     val completedOrders = orders.count {
         it.status == OrderStatus.COMPLETED
+    }
+
+    val pendingOrders = orders.count {
+        it.status == OrderStatus.PLACED
     }
 
     val activeOrders = orders.count {
@@ -68,403 +69,252 @@ fun AdminScreen(
             .background(AdminPeach)
     ) {
 
-        // MENU SCREEN
-        // MenuManageScreen handles its own scrolling and bottom navigation.
+        // HOME CONTENT
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
 
-        if (selectedTab == "Menu") {
+            if (selectedTab == "Dashboard") {
 
-            if (isDemo) {
-                MenuManageScreen(onNavigate = { selectedTab = it })
-            } else {
-                CloudInventoryScreen(
-                    foods = foods,
-                    onStock = onStock,
-                    onBack = { selectedTab = "Dashboard" }
-                )
-            }
-
-        } else {
-
-            // MAIN CONTENT
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .imePadding()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-
-                when (selectedTab) {
-
-                    // DASHBOARD
-
-                    "Dashboard" -> {
-
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                "CanteenGo Management",
-                                color = AdminMutedBrown,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-
-                            Text(
-                                "Admin Dashboard",
-                                color = AdminBrown,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Text(
-                                "Welcome back, Admin!",
-                                color = AdminMutedBrown
-                            )
-                        }
-
-                        AdminSectionTitle("Overview")
-
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                AdminStatCard(
-                                    title = "Total Orders",
-                                    value = orders.size.toString(),
-                                    subtitle = "All recorded orders",
-                                    modifier = Modifier.weight(1f)
-                                )
-
-                                AdminStatCard(
-                                    title = "Order Value",
-                                    value = php(totalValue),
-                                    subtitle = "Includes unpaid orders",
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                AdminStatCard(
-                                    title = "Active Orders",
-                                    value = activeOrders.toString(),
-                                    subtitle = "Still in progress",
-                                    modifier = Modifier.weight(1f)
-                                )
-
-                                AdminStatCard(
-                                    title = "Completed",
-                                    value = completedOrders.toString(),
-                                    subtitle = "Collected orders",
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-
-                        AdminSectionTitle("Recent Orders")
-
-                        if (orders.isEmpty()) {
-                            AdminEmptyCard("No orders yet.")
-                        } else {
-                            orders.takeLast(3).reversed().forEach {
-                                AdminOrderCard(it)
-                            }
-                        }
-                    }
-
-                    // ORDERS
-
-                    "Orders" -> {
-
-                        AdminPageHeader(
-                            title = "All Orders",
-                            subtitle = "Monitor customer orders."
+                // WELCOME HEADER
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = AdminOrange
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "CanteenGo Admin",
+                            color = Color.White.copy(alpha = 0.85f),
+                            style = MaterialTheme.typography.labelLarge
                         )
 
-                        AdminStatCard(
-                            title = "Total Orders",
-                            value = orders.size.toString(),
-                            subtitle = "All recorded orders",
-                            modifier = Modifier.fillMaxWidth()
+                        Text(
+                            "Welcome back, Admin!",
+                            color = Color.White,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
                         )
 
-                        if (orders.isEmpty()) {
-                            AdminEmptyCard("No orders yet.")
-                        } else {
-                            orders.reversed().forEach {
-                                AdminOrderCard(it)
-                            }
-                        }
-
-                        Button(
-                            onClick = onStaff,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AdminOrange
-                            )
-                        ) {
-                            Text("Open Order Management")
-                        }
-                    }
-
-                    // STAFF
-
-                    "Staff" -> {
-
-                        AdminPageHeader(
-                            title = "Manage Staff",
-                            subtitle = "Staff accounts and management."
+                        Text(
+                            "Here's what's happening in your canteen today.",
+                            color = Color.White.copy(alpha = 0.9f),
+                            style = MaterialTheme.typography.bodyMedium
                         )
-
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = AdminCream
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(
-                                    "Staff Management",
-                                    color = AdminBrown,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-
-                                Text(
-                                    "This section will allow the admin to manage " +
-                                            "staff accounts and staff information.",
-                                    color = AdminMutedBrown
-                                )
-
-                                Text(
-                                    "Staff management UI will be added next.",
-                                    color = AdminDarkOrange,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-
-                    // REPORTS
-
-                    "Reports" -> {
-
-                        AdminPageHeader(
-                            title = "Sales & Reports",
-                            subtitle = "Generate masked order reports."
-                        )
-
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = AdminCream
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Text(
-                                    "Order Reports",
-                                    color = AdminBrown,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-
-                                Text(
-                                    "Choose a format to generate a report.",
-                                    color = AdminMutedBrown
-                                )
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    listOf("json", "csv", "xml").forEach { format ->
-
-                                        OutlinedButton(
-                                            onClick = {
-                                                onReport(format)
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                contentColor = AdminDarkOrange
-                                            )
-                                        ) {
-                                            Text(format.uppercase())
-                                        }
-                                    }
-                                }
-
-                                if (report.isNotBlank()) {
-
-                                    HorizontalDivider(
-                                        color = AdminLightPeach
-                                    )
-
-                                    SelectionContainer {
-                                        Text(
-                                            report,
-                                            color = AdminBrown,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        AdminSectionTitle("Order Summary")
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            AdminStatCard(
-                                title = "Orders",
-                                value = orders.size.toString(),
-                                subtitle = "Total orders",
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            AdminStatCard(
-                                title = "Order Value",
-                                value = php(totalValue),
-                                subtitle = "Order totals",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            AdminStatCard(
-                                title = "Completed",
-                                value = completedOrders.toString(),
-                                subtitle = "Collected",
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            AdminStatCard(
-                                title = "Active",
-                                value = activeOrders.toString(),
-                                subtitle = "In progress",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                // OVERVIEW
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AdminSectionTitle("Overview")
+
+                    Text(
+                        "All time",
+                        color = AdminDarkOrange,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AdminStatCard(
+                            title = "Total Orders",
+                            value = orders.size.toString(),
+                            subtitle = "All orders",
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        AdminStatCard(
+                            title = "Pending",
+                            value = pendingOrders.toString(),
+                            subtitle = "Awaiting prep",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AdminStatCard(
+                            title = "Active Orders",
+                            value = activeOrders.toString(),
+                            subtitle = "In progress",
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        AdminStatCard(
+                            title = "Completed",
+                            value = completedOrders.toString(),
+                            subtitle = "Finished orders",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // RECENT ORDERS
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AdminSectionTitle("Recent Orders")
+
+                    Text(
+                        "${orders.size} orders",
+                        color = AdminMutedBrown,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+
+                if (orders.isEmpty()) {
+                    AdminEmptyCard(
+                        "No orders yet. New customer orders will appear here."
+                    )
+                } else {
+                    orders
+                        .takeLast(3)
+                        .reversed()
+                        .forEach {
+                            AdminOrderCard(it)
+                        }
+                }
             }
 
-            // FIXED ADMIN BOTTOM NAVIGATION
+        }
 
-            NavigationBar(
-                containerColor = AdminCream,
-                tonalElevation = 3.dp
-            ) {
+        //  BOTTOM NAVIGATION
+        NavigationBar(
+            containerColor = AdminCream,
+            tonalElevation = 3.dp
+        ) {
 
-                NavigationBarItem(
-                    selected = selectedTab == "Dashboard",
-                    onClick = {
-                        selectedTab = "Dashboard"
-                    },
-                    icon = {
-                        Icon(
-                            Icons.Outlined.Home,
-                            contentDescription = "Dashboard"
-                        )
-                    },
-                    label = {
-                        Text("Dashboard")
-                    },
-                    colors = adminNavigationColors()
-                )
+            NavigationBarItem(
+                selected = selectedTab == "Dashboard",
+                onClick = {
+                    selectedTab = "Dashboard"
+                },
+                icon = {
+                    Icon(
+                        Icons.Outlined.Home,
+                        contentDescription = "Home"
+                    )
+                },
+                label = {
+                    Text("Home")
+                },
+                colors = adminNavigationColors()
+            )
 
-                NavigationBarItem(
-                    selected = selectedTab == "Menu",
-                    onClick = {
-                        selectedTab = "Menu"
-                    },
-                    icon = {
-                        Icon(
-                            Icons.Outlined.Restaurant,
-                            contentDescription = "Menu"
-                        )
-                    },
-                    label = {
-                        Text("Menu")
-                    },
-                    colors = adminNavigationColors()
-                )
+            NavigationBarItem(
+                selected = selectedTab == "Menu",
+                onClick = {
+                    selectedTab = "Menu"
+                },
+                icon = {
+                    Icon(
+                        Icons.Outlined.Restaurant,
+                        contentDescription = "Menu"
+                    )
+                },
+                label = {
+                    Text("Menu")
+                },
+                colors = adminNavigationColors()
+            )
 
-                NavigationBarItem(
-                    selected = selectedTab == "Orders",
-                    onClick = {
-                        selectedTab = "Orders"
-                    },
-                    icon = {
-                        Icon(
-                            Icons.Outlined.ReceiptLong,
-                            contentDescription = "Orders"
-                        )
-                    },
-                    label = {
-                        Text("Orders")
-                    },
-                    colors = adminNavigationColors()
-                )
+            NavigationBarItem(
+                selected = selectedTab == "Orders",
+                onClick = {
+                    selectedTab = "Orders"
+                },
+                icon = {
+                    Icon(
+                        Icons.Outlined.ReceiptLong,
+                        contentDescription = "Orders"
+                    )
+                },
+                label = {
+                    Text("Orders")
+                },
+                colors = adminNavigationColors()
+            )
 
-                NavigationBarItem(
-                    selected = selectedTab == "Staff",
-                    onClick = {
-                        selectedTab = "Staff"
-                    },
-                    icon = {
-                        Icon(
-                            Icons.Outlined.Person,
-                            contentDescription = "Staff"
-                        )
-                    },
-                    label = {
-                        Text("Staff")
-                    },
-                    colors = adminNavigationColors()
-                )
+            NavigationBarItem(
+                selected = selectedTab == "Staff",
+                onClick = {
+                    selectedTab = "Staff"
+                },
+                icon = {
+                    Icon(
+                        Icons.Outlined.Person,
+                        contentDescription = "Staff"
+                    )
+                },
+                label = {
+                    Text("Staff")
+                },
+                colors = adminNavigationColors()
+            )
 
-                NavigationBarItem(
-                    selected = selectedTab == "Reports",
-                    onClick = {
-                        selectedTab = "Reports"
-                    },
-                    icon = {
-                        Icon(
-                            Icons.Outlined.BarChart,
-                            contentDescription = "Reports"
-                        )
-                    },
-                    label = {
-                        Text("Reports")
-                    },
-                    colors = adminNavigationColors()
-                )
-            }
+            NavigationBarItem(
+                selected = selectedTab == "Stalls",
+                onClick = {
+                    selectedTab = "Stalls"
+                },
+                icon = {
+                    Icon(
+                        Icons.Outlined.Storefront,
+                        contentDescription = "Stalls"
+                    )
+                },
+                label = {
+                    Text("Stalls")
+                },
+                colors = adminNavigationColors()
+            )
+
+            NavigationBarItem(
+                selected = selectedTab == "Reports",
+                onClick = {
+                    selectedTab = "Reports"
+                },
+                icon = {
+                    Icon(
+                        Icons.Outlined.BarChart,
+                        contentDescription = "Reports"
+                    )
+                },
+                label = {
+                    Text("Reports")
+                },
+                colors = adminNavigationColors()
+            )
         }
     }
 }
-
-// NAVIGATION COLORS
 
 @Composable
 private fun adminNavigationColors() =
@@ -476,34 +326,14 @@ private fun adminNavigationColors() =
         unselectedTextColor = AdminMutedBrown
     )
 
-// REUSABLE COMPONENTS
-
 @Composable
-private fun AdminPageHeader(
-    title: String,
-    subtitle: String
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Text(
-            "CanteenGo Management",
-            color = AdminMutedBrown,
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Text(
-            title,
-            color = AdminBrown,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-
-        Text(
-            subtitle,
-            color = AdminMutedBrown
-        )
-    }
+private fun AdminSectionTitle(title: String) {
+    Text(
+        title,
+        color = AdminBrown,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold
+    )
 }
 
 @Composable
@@ -547,16 +377,6 @@ private fun AdminStatCard(
 }
 
 @Composable
-private fun AdminSectionTitle(title: String) {
-    Text(
-        title,
-        color = AdminBrown,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold
-    )
-}
-
-@Composable
 private fun AdminEmptyCard(message: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -594,7 +414,6 @@ private fun AdminOrderCard(order: Order) {
             modifier = Modifier.padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -661,10 +480,8 @@ private fun AdminOrderCard(order: Order) {
     }
 }
 
-// PREVIEW
-
 @Preview(
-    name = "Admin Dashboard",
+    name = "Admin Home",
     showBackground = true,
     widthDp = 393,
     heightDp = 852

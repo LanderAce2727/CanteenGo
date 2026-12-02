@@ -1,6 +1,11 @@
 
 package com.example.canteengo.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -20,6 +25,7 @@ import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,7 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -37,6 +45,8 @@ import com.example.canteengo.R
 import com.example.canteengo.data.FoodItem
 import com.example.canteengo.data.php
 import com.example.canteengo.ui.theme.CanteenGoTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val MenuPeach = Color(0xFFFFF0DC)
 private val MenuLightPeach = Color(0xFFFFE2C2)
@@ -101,6 +111,21 @@ fun MenuManageScreen(
         }
     }
 
+    // UPLOADED FOOD PHOTOS
+    var selectedPhotoUri by remember {
+        mutableStateOf<Uri?>(null)
+    }
+
+    val foodPhotos = remember {
+        mutableStateMapOf<String, Uri>()
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        selectedPhotoUri = uri
+    }
+
     var searchText by rememberSaveable {
         mutableStateOf("")
     }
@@ -137,10 +162,6 @@ fun MenuManageScreen(
         mutableStateOf("")
     }
 
-    var foodEmoji by rememberSaveable {
-        mutableStateOf("🍽️")
-    }
-
     val categories = listOf(
         "All",
         "Meals",
@@ -160,16 +181,18 @@ fun MenuManageScreen(
         matchesSearch && matchesCategory
     }
 
+    // OPEN ADD DIALOG
     fun openAddDialog() {
         editingFoodId = null
         foodName = ""
         foodDescription = ""
         foodCategory = "Meals"
         foodPrice = ""
-        foodEmoji = "🍽️"
+        selectedPhotoUri = null
         showDialog = true
     }
 
+    // OPEN EDIT DIALOG
     fun openEditDialog(food: FoodItem) {
         editingFoodId = food.id
         foodName = food.name
@@ -179,11 +202,11 @@ fun MenuManageScreen(
             java.util.Locale.US,
             food.priceCentavos / 100.0
         )
-        foodEmoji = food.emoji
+        selectedPhotoUri = foodPhotos[food.id]
         showDialog = true
     }
 
-    // MAIN SCREEN WITH FIXED BOTTOM NAVIGATION
+    // MENU SCREEN CONTENT
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -364,6 +387,7 @@ fun MenuManageScreen(
                     MenuFoodCard(
                         food = food,
                         stock = currentStock,
+                        imageUri = foodPhotos[food.id],
                         onEdit = {
                             openEditDialog(food)
                         },
@@ -380,7 +404,7 @@ fun MenuManageScreen(
             Spacer(Modifier.height(8.dp))
         }
 
-        // FIXED MENU BOTTOM NAVIGATION
+        // FIXED BOTTOM NAVIGATION
         MenuManageBottomNavigation(
             onNavigate = onNavigate
         )
@@ -404,6 +428,7 @@ fun MenuManageScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+
                     OutlinedTextField(
                         value = foodName,
                         onValueChange = { foodName = it },
@@ -442,16 +467,91 @@ fun MenuManageScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    OutlinedTextField(
-                        value = foodEmoji,
-                        onValueChange = { foodEmoji = it },
-                        label = { Text("Food Icon / Emoji") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    // UPLOAD FOOD PHOTO
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "Food Photo",
+                            color = MenuBrown,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        if (selectedPhotoUri != null) {
+                            SelectedFoodPhoto(
+                                uri = selectedPhotoUri!!,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(140.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MenuLightPeach),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Add,
+                                        contentDescription = null,
+                                        tint = MenuDarkOrange,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+
+                                    Text(
+                                        "No photo selected",
+                                        color = MenuMutedBrown
+                                    )
+                                }
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                photoPicker.launch("image/*")
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.Add,
+                                contentDescription = null
+                            )
+
+                            Spacer(Modifier.width(8.dp))
+
+                            Text(
+                                if (selectedPhotoUri == null) {
+                                    "Upload Photo"
+                                } else {
+                                    "Change Photo"
+                                },
+                                color = MenuDarkOrange
+                            )
+                        }
+
+                        if (selectedPhotoUri != null) {
+                            TextButton(
+                                onClick = {
+                                    selectedPhotoUri = null
+                                }
+                            ) {
+                                Text(
+                                    "Remove Photo",
+                                    color = Color(0xFFB84235)
+                                )
+                            }
+                        }
+                    }
 
                     Text(
-                        "Food picture selection can be added in a later step.",
+                        "Upload a clear photo of your food item.",
                         color = MenuMutedBrown,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -468,18 +568,20 @@ fun MenuManageScreen(
                             price >= 0 &&
                             foodCategory.isNotBlank()
                         ) {
+                            val newFoodId = editingFoodId
+                                ?: "custom_${System.currentTimeMillis()}"
+
                             val oldFood = foods.find {
                                 it.id == editingFoodId
                             }
 
                             val newFood = FoodItem(
-                                id = editingFoodId
-                                    ?: "custom_${System.currentTimeMillis()}",
+                                id = newFoodId,
                                 name = foodName.trim(),
                                 description = foodDescription.trim(),
                                 category = foodCategory.trim(),
                                 priceCentavos = (price * 100).toInt(),
-                                emoji = foodEmoji.ifBlank { "🍽️" },
+                                emoji = "🍽️",
                                 imageRes = oldFood?.imageRes
                             )
 
@@ -494,6 +596,12 @@ fun MenuManageScreen(
                                 if (index >= 0) {
                                     foods[index] = newFood
                                 }
+                            }
+
+                            if (selectedPhotoUri != null) {
+                                foodPhotos[newFoodId] = selectedPhotoUri!!
+                            } else {
+                                foodPhotos.remove(newFoodId)
                             }
 
                             showDialog = false
@@ -549,6 +657,7 @@ fun MenuManageScreen(
                             it.id == deleteFoodId
                         }
                         stockAmounts.remove(deleteFoodId)
+                        foodPhotos.remove(deleteFoodId)
                         deleteFoodId = null
                     }
                 ) {
@@ -581,17 +690,16 @@ fun MenuManageBottomNavigation(
         containerColor = MenuCream,
         tonalElevation = 3.dp
     ) {
-
         NavigationBarItem(
             selected = false,
             onClick = { onNavigate("Dashboard") },
             icon = {
                 Icon(
                     Icons.Outlined.Home,
-                    contentDescription = "Dashboard"
+                    contentDescription = "Home"
                 )
             },
-            label = { Text("Dashboard") },
+            label = { Text("Home") },
             colors = menuNavigationColors()
         )
 
@@ -631,6 +739,19 @@ fun MenuManageBottomNavigation(
                 )
             },
             label = { Text("Staff") },
+            colors = menuNavigationColors()
+        )
+
+        NavigationBarItem(
+            selected = false,
+            onClick = { onNavigate("Stalls") },
+            icon = {
+                Icon(
+                    Icons.Outlined.Storefront,
+                    contentDescription = "Stalls"
+                )
+            },
+            label = { Text("Stalls") },
             colors = menuNavigationColors()
         )
 
@@ -698,6 +819,7 @@ private fun MenuSummaryCard(
 private fun MenuFoodCard(
     food: FoodItem,
     stock: Int,
+    imageUri: Uri?,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onStockChange: (Int) -> Unit
@@ -728,18 +850,29 @@ private fun MenuFoodCard(
                         .background(MenuLightPeach),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (food.imageRes != null) {
-                        Image(
-                            painter = painterResource(food.imageRes),
-                            contentDescription = food.name,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Text(
-                            food.emoji,
-                            style = MaterialTheme.typography.headlineLarge
-                        )
+                    when {
+                        imageUri != null -> {
+                            SelectedFoodPhoto(
+                                uri = imageUri,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        food.imageRes != null -> {
+                            Image(
+                                painter = painterResource(food.imageRes),
+                                contentDescription = food.name,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+
+                        else -> {
+                            Text(
+                                food.emoji,
+                                style = MaterialTheme.typography.headlineLarge
+                            )
+                        }
                     }
                 }
 
@@ -882,6 +1015,51 @@ private fun MenuFoodCard(
                     )
                 }
             }
+        }
+    }
+}
+
+// SELECTED FOOD PHOTO
+@Composable
+private fun SelectedFoodPhoto(
+    uri: Uri,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+
+    val bitmap by produceState<Bitmap?>(
+        initialValue = null,
+        key1 = uri
+    ) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it)
+                }
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(MenuLightPeach),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Selected food photo",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Text(
+                "Loading photo...",
+                color = MenuMutedBrown
+            )
         }
     }
 }

@@ -47,7 +47,8 @@ fun SignUpScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(PeachBackground)
-            .verticalScroll(rememberScrollState()).imePadding()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 25.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -218,9 +219,13 @@ fun SignUpScreen(
                     enabled = !busy,
                     onClick = {
                         when {
-                            !username.trim().matches(Regex("[a-z0-9][a-z0-9_.-]{2,39}")) -> {
-                                errorMessage = "Use 3–40 lowercase letters, numbers, dots, underscores or hyphens."
+                            !username.trim().matches(
+                                Regex("[a-z0-9][a-z0-9_.-]{2,39}")
+                            ) -> {
+                                errorMessage =
+                                    "Use 3–40 lowercase letters, numbers, dots, underscores or hyphens."
                             }
+
                             password != confirmPassword -> {
                                 errorMessage =
                                     "Passwords do not match."
@@ -252,6 +257,42 @@ fun SignUpScreen(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
+                    )
+                }
+
+                // GOOGLE BUTTON - ADDED
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        // Google sign-in will be connected later
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = WhiteCream,
+                        contentColor = BrownText
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        LightPeach
+                    )
+                ) {
+                    Text(
+                        text = "G",
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF4285F4)
+                    )
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Text(
+                        text = "Continue with Google",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

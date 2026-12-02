@@ -45,7 +45,7 @@ fun SplashScreen() {
             painter = painterResource(id = R.drawable.logo),
             contentDescription = "CanteenGo Logo",
             modifier = Modifier
-                .size(140.dp)
+                .size(100.dp)
                 .align(Alignment.Center),
             contentScale = ContentScale.Fit
         )
