@@ -1,36 +1,95 @@
-"""Local administrator tool. Passwords are prompted, never passed on the command line."""
+"""Local administrator and data integration CLI tool."""
 import argparse
 from getpass import getpass
+import json
 import os
+from pathlib import Path
+import time
 from pydantic import ValidationError
 from .app import app
 from .database import connect, initialize, INTEGRITY_ERRORS
+from .integration import (
+    run_drop_folder_pipeline,
+    generate_daily_summary,
+    compute_sha256,
+    sign_manifest,
+    sync_student_directory_api,
+)
 from .schemas import RegistrationCredentials
 from .security import password_hash
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Create a CanteenGo account on the server")
-    parser.add_argument("command", choices=["create-user"])
-    parser.add_argument("--username", required=True)
-    parser.add_argument("--role", required=True, choices=["student", "staff", "admin"])
+    parser = argparse.ArgumentParser(description="CanteenGo admin & data integration CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    user_cmd = sub.add_parser("create-user", help="Create a CanteenGo account")
+    user_cmd.add_argument("--username", required=True)
+    user_cmd.add_argument("--role", required=True, choices=["student", "staff", "admin"])
+
+    imp_cmd = sub.add_parser("run-import", help="Process signed CSV/XML files in drop_folder")
+    imp_cmd.add_argument("--drop-dir", default="drop_folder")
+
+    sub.add_parser("daily-summary", help="Print 24-hour import exception and low-stock summary")
+
+    sign_cmd = sub.add_parser("sign-file", help="Generate a signed .manifest.json for a CSV/XML file")
+    sign_cmd.add_argument("--file", required=True)
+    sign_cmd.add_argument("--type", required=True, choices=["csv_inventory", "xml_catalog"])
+    sign_cmd.add_argument("--manifest-id", required=True)
+
+    sync_cmd = sub.add_parser("sync-students", help="Sync active students from external JSON directory API")
+    sync_cmd.add_argument("--url", default=os.getenv("STUDENT_DIRECTORY_URL", "http://127.0.0"))
+
     args = parser.parse_args()
-    password = getpass("Password (8+ characters, letters and numbers): ")
-    if password != getpass("Confirm password: "):
-        parser.error("Passwords do not match")
-    try:
-        credentials = RegistrationCredentials(username=args.username, password=password)
-    except ValidationError:
-        parser.error("Use a valid username and an 8–128 character password with letters and numbers")
     path = app.state.db_path
     initialize(path)
-    try:
-        with connect(path) as db:
-            db.execute("INSERT INTO users(username,password_hash,role) VALUES (?,?,?)",
-                       (credentials.username, password_hash(credentials.password), args.role))
-    except INTEGRITY_ERRORS:
-        parser.error("Username already exists")
-    print(f"Created {args.role} account: {credentials.username}")
+
+    if args.command == "create-user":
+        password = getpass("Password (8+ characters, letters and numbers): ")
+        if password != getpass("Confirm password: "):
+            parser.error("Passwords do not match")
+        try:
+            credentials = RegistrationCredentials(username=args.username, password=password)
+        except ValidationError:
+            parser.error("Use a valid username and an 8–128 character password with letters and numbers")
+        try:
+            with connect(path) as db:
+                db.execute("INSERT INTO users(username,password_hash,role) VALUES (?,?,?)",
+                           (credentials.username, password_hash(credentials.password), args.role))
+        except INTEGRITY_ERRORS:
+            parser.error("Username already exists")
+        print(f"Created {args.role} account: {credentials.username}")
+
+    elif args.command == "run-import":
+        results = run_drop_folder_pipeline(path, Path(args.drop_dir))
+        print(json.dumps({"processed": len(results), "results": results}, indent=2))
+
+    elif args.command == "daily-summary":
+        print(json.dumps(generate_daily_summary(path), indent=2))
+
+    elif args.command == "sign-file":
+        target = Path(args.file)
+        if not target.is_file():
+            parser.error(f"File not found: {target}")
+        raw = target.read_bytes()
+        fhash = compute_sha256(raw)
+        ts = int(time.time())
+        sig = sign_manifest(args.manifest_id, target.name, args.type, fhash, ts)
+        manifest = {
+            "manifest_id": args.manifest_id,
+            "source_file": target.name,
+            "source_type": args.type,
+            "file_hash": fhash,
+            "timestamp": ts,
+            "signature": sig,
+        }
+        out = target.with_name(target.stem + ".manifest.json")
+        out.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        print(f"Signed manifest written to {out}")
+
+    elif args.command == "sync-students":
+        result = sync_student_directory_api(path, args.url)
+        print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":
