@@ -19,7 +19,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
 
 from .database import connect, initialize, database_target, begin_order_write, begin_login_write, INTEGRITY_ERRORS
-from .schemas import Credentials, RegistrationCredentials, NewOrder, StatusChange, StockChange
+from .schemas import Credentials, RegistrationCredentials, NewOrder, StatusChange, StockChange, GoogleLogin
 from .security import password_hash, password_matches, token_hash
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
@@ -128,6 +128,49 @@ def create_app(db_path=None):
             db.execute("DELETE FROM login_attempts WHERE username=?", (body.username,))
         return {"access_token": raw_token, "token_type": "bearer", "expires_in": SESSION_SECONDS,
                 "username": row["username"], "role": row["role"]}
+
+    @api.post("/api/auth/google")
+    def google_login(body: GoogleLogin):
+        client_id = os.getenv("GOOGLE_WEB_CLIENT_ID")
+        if not client_id:
+           raise HTTPException(503, "Google sign-in is not configured")
+        try:
+           with httpx.Client(timeout=8, follow_redirects=False) as client:
+               response = client.get("https://oauth2.googleapis.com/tokeninfo",
+                                     params={"id_token": body.id_token})
+           if response.status_code != 200:
+               raise ValueError("rejected")
+           claims = response.json()
+        except (httpx.HTTPError, ValueError):
+           raise HTTPException(401, "Google sign-in failed")
+        if (claims.get("aud") != client_id
+               or claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com")
+               or str(claims.get("email_verified")).lower() != "true"
+               or not claims.get("sub")):
+           raise HTTPException(401, "Google sign-in failed")
+        sub = str(claims["sub"])
+        email = str(claims.get("email") or "").strip().lower()
+        now = int(time.time())
+        with connect(path) as db:
+           row = db.execute("SELECT * FROM users WHERE google_sub=?", (sub,)).fetchone()
+           if row is None and body.portal == "admin":
+               # Staff/admin accounts are never created by Google; they must be linked first.
+               if email:
+                   row = db.execute("SELECT * FROM users WHERE google_email=? AND google_sub IS NULL "
+                                    "AND role IN ('staff','admin')", (email,)).fetchone()
+               if row is None:
+                   raise HTTPException(403, "This Google account is not linked to a staff or admin account")
+               db.execute("UPDATE users SET google_sub=? WHERE id=?", (sub, row["id"]))
+           elif row is None:
+               db.execute("INSERT INTO users(username,password_hash,role,google_sub) VALUES (?,?,'student',?)",
+                          ("google." + sub[-12:], password_hash(secrets.token_urlsafe(32)), sub))
+               row = db.execute("SELECT * FROM users WHERE google_sub=?", (sub,)).fetchone()
+           raw_token = secrets.token_urlsafe(32)
+           db.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
+           db.execute("INSERT INTO sessions VALUES (?,?,?)",
+                      (token_hash(raw_token), row["id"], now + SESSION_SECONDS))
+        return {"access_token": raw_token, "token_type": "bearer", "expires_in": SESSION_SECONDS,
+               "username": row["username"], "role": row["role"]}
 
     @api.post("/api/auth/logout", status_code=204)
     def logout(user=Depends(current_user), credentials=Depends(BEARER)):

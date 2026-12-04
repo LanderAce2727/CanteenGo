@@ -23,6 +23,9 @@ import androidx.compose.foundation.Image
 import com.example.canteengo.R
 import com.example.canteengo.data.LoginPortal
 import com.example.canteengo.ui.theme.CanteenGoTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import com.example.canteengo.ui.components.GoogleGLogo
 
 // CanteenGo Peach Café palette
 private val PeachBackground = Color(0xFFFFF0DC)
@@ -38,6 +41,7 @@ fun LoginScreen(
     onLogin: (String, String) -> Unit,
     onGuest: () -> Unit,
     onSignUp: () -> Unit,
+    onGoogle: (() -> Unit)? = null,
     onForgotPassword: (() -> Unit)? = null,
     busy: Boolean = false,
     portal: LoginPortal = LoginPortal.CUSTOMER
@@ -53,9 +57,26 @@ fun LoginScreen(
             .verticalScroll(rememberScrollState()).imePadding()
             .padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    )
+    {
 
-        Spacer(modifier = Modifier.height(28.dp))
+        // GO BACK (top right)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(onClick = onGuest, enabled = !busy) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = null,
+                    tint = DarkOrange,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("Go back", color = DarkOrange, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
 
         // LOGO
         Image(
@@ -161,6 +182,7 @@ fun LoginScreen(
                     )
                 )
 
+
                 // Show recovery only when a real recovery action is provided.
                 if (onForgotPassword != null) Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -202,6 +224,7 @@ fun LoginScreen(
                     )
                 }
 
+
                 Spacer(modifier = Modifier.height(22.dp))
 
                 // DIVIDER
@@ -228,28 +251,29 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // GUEST BUTTON
-                OutlinedButton(
-                    onClick = onGuest,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = BrownText,
-                        containerColor = WhiteCream
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        LightPeach
-                    )
-                ) {
-                    Text(
-                        text = "Back to welcome",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                // GOOGLE BUTTON (customer and admin portals)
+                if (onGoogle != null) {
+                    OutlinedButton(
+                        onClick = onGoogle,
+                        enabled = !busy,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = BrownText,
+                            containerColor = WhiteCream
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LightPeach)
+                    ) {
+                        GoogleGLogo()
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text("Continue with Google", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
+
+
+
             }
         }
 
@@ -277,6 +301,7 @@ fun LoginScreen(
             }
         }
 
+
         Spacer(modifier = Modifier.height(18.dp))
 
         Text(
@@ -294,7 +319,7 @@ fun LoginScreen(
 @Composable
 private fun AdminLoginScreenPreview() {
     CanteenGoTheme {
-        LoginScreen(onLogin = { _, _ -> }, onGuest = {}, onSignUp = {}, portal = LoginPortal.ADMIN)
+        LoginScreen(onLogin = { _, _ -> }, onGuest = {}, onSignUp = {}, onGoogle = {}, portal = LoginPortal.ADMIN)
     }
 }
 
@@ -305,6 +330,7 @@ private fun LoginScreenPreview() {
         LoginScreen(
             onLogin = { _, _ -> },
             onGuest = {},
+            onGoogle ={},
             onSignUp = {},
             onForgotPassword = {}
         )

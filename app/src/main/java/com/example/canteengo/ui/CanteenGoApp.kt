@@ -29,6 +29,7 @@ fun CanteenGoApp(model: CanteenViewModel) {
     val destination = AppDestination.valueOf(route)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val studentTabs = listOf(HOME, MENU, CART, ORDERS)
     fun accountHome(): String = when (model.role) {
         "admin" -> ADMIN.name
@@ -111,7 +112,22 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         connecting = false
                         route = accountHome()
                     }
-                }, onBack = { connecting = false }, portal = loginPortal)
+                }, onBack = { connecting = false }, portal = loginPortal, onGoogle = {
+                    scope.launch {
+                        try {
+                            val token = com.example.canteengo.data.requestGoogleIdToken(context)
+                            model.connectWithGoogle(token, loginPortal) {
+                                selectedOrder = null
+                                connecting = false
+                                route = accountHome()
+                            }
+                        } catch (_: androidx.credentials.exceptions.GetCredentialCancellationException) {
+                            // User closed the account picker.
+                        } catch (_: androidx.credentials.exceptions.GetCredentialException) {
+                            snackbar.showSnackbar("Google sign-in failed. Check your connection and Google account, then try again.")
+                        }
+                    }
+                })
                 else when (destination) {
                     WELCOME -> WelcomeScreen(
                         onStudent = {

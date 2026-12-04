@@ -84,6 +84,13 @@ class CanteenApi(address: String) {
         return ServerSession(json.getString("access_token"), json.getString("username"), json.getString("role"))
     }
 
+    suspend fun googleLogin(idToken: String, portal: LoginPortal): ServerSession {
+        val json = JSONObject(request("POST", "/api/auth/google",
+            body = JSONObject().put("id_token", idToken)
+                .put("portal", if (portal == LoginPortal.ADMIN) "admin" else "customer")))
+        return ServerSession(json.getString("access_token"), json.getString("username"), json.getString("role"))
+    }
+
     suspend fun logout(token: String) { request("POST", "/api/auth/logout", token) }
 
     suspend fun menu(token: String): List<FoodItem> {

@@ -78,6 +78,35 @@ class CanteenViewModel : ViewModel() {
         }
     }
 
+    private suspend fun completeSignIn(
+        client: CanteenApi,
+        signedIn: ServerSession,
+        portal: LoginPortal?,
+        onConnected: () -> Unit
+    ) {
+        try {
+            if (portal != null && !portal.acceptsRole(signedIn.role)) {
+                val appropriatePortal = if (signedIn.role == "student") "Customer Login" else "Admin Login"
+                throw ApiException(403, "Use $appropriatePortal for this account.")
+            }
+            val menu = client.menu(signedIn.token)
+            val savedOrders = client.orders(signedIn.token)
+            api = client
+            session = signedIn
+            isOnline = true
+            role = signedIn.role
+            username = signedIn.username
+            foods = menu
+            orders = savedOrders
+            cart = emptyList()
+            pendingSignature = ""
+            onConnected()
+        } catch (error: Exception) {
+            try { client.logout(signedIn.token) } catch (_: IOException) { /* session expires server-side */ }
+            throw error
+        }
+    }
+
     fun connect(address: String, name: String, password: String, register: Boolean, portal: LoginPortal? = null, onConnected: () -> Unit) {
         request {
             val client = CanteenApi(address)
@@ -86,27 +115,14 @@ class CanteenViewModel : ViewModel() {
             }
             if (register) client.register(name.trim(), password)
             val signedIn = client.login(name.trim(), password)
-            try {
-                if (portal != null && !portal.acceptsRole(signedIn.role)) {
-                    val appropriatePortal = if (signedIn.role == "student") "Customer Login" else "Admin Login"
-                    throw ApiException(403, "Use $appropriatePortal for this account.")
-                }
-                val menu = client.menu(signedIn.token)
-                val savedOrders = client.orders(signedIn.token)
-                api = client
-                session = signedIn
-                isOnline = true
-                role = signedIn.role
-                username = signedIn.username
-                foods = menu
-                orders = savedOrders
-                cart = emptyList()
-                pendingSignature = ""
-                onConnected()
-            } catch (error: Exception) {
-                try { client.logout(signedIn.token) } catch (_: IOException) { /* session expires server-side */ }
-                throw error
-            }
+            completeSignIn(client, signedIn, portal, onConnected)
+        }
+    }
+
+    fun connectWithGoogle(idToken: String, portal: LoginPortal, onConnected: () -> Unit) {
+        request {
+            val client = CanteenApi(ServerConfig.BASE_URL)
+            completeSignIn(client, client.googleLogin(idToken, portal), portal, onConnected)
         }
     }
 
