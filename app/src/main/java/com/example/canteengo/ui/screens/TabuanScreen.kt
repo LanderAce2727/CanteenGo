@@ -40,14 +40,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val TaboanPeachBackground = Color(0xFFFFF0DC)
-private val TaboanOrange = Color(0xFFE87524)
-private val TaboanBrown = Color(0xFF60391F)
-private val TaboanMutedBrown = Color(0xFF8A674F)
-private val TaboanWhiteCream = Color(0xFFFFFAF4)
-private val TaboanLightPeach = Color(0xFFFFE2C2)
+private val TabuanPeachBackground = Color(0xFFFFF0DC)
+private val TabuanOrange = Color(0xFFE87524)
+private val TabuanBrown = Color(0xFF60391F)
+private val TabuanMutedBrown = Color(0xFF8A674F)
+private val TabuanWhiteCream = Color(0xFFFFFAF4)
+private val TabuanLightPeach = Color(0xFFFFE2C2)
 
-data class TaboanStall(
+data class TabuanStall(
     val id: String,
     val name: String,
     val description: String,
@@ -56,7 +56,7 @@ data class TaboanStall(
 )
 
 private val demoStalls get() = listOf(
-    TaboanStall(
+    TabuanStall(
         id = "stall_1",
         name = "Yoki Bake",
         description = "Delicious meals and snacks",
@@ -65,8 +65,8 @@ private val demoStalls get() = listOf(
 )
 
 @Composable
-fun TaboanScreen(
-    stalls: List<TaboanStall> = demoStalls,
+fun TabuanScreen(
+    stalls: List<TabuanStall> = demoStalls,
     onBackClick: () -> Unit = {},
     onStallClick: (String) -> Unit = {},
     onRegisterStallClick: () -> Unit = {}
@@ -76,7 +76,7 @@ fun TaboanScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(TaboanPeachBackground)
+            .background(TabuanPeachBackground)
     ) {
         // Top bar
         Row(
@@ -89,15 +89,15 @@ fun TaboanScreen(
                 Icon(
                     imageVector = Icons.Outlined.ArrowBack,
                     contentDescription = "Go back",
-                    tint = TaboanBrown
+                    tint = TabuanBrown
                 )
             }
 
             Text(
-                text = "TABOAN",
+                text = "TABUAN",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = TaboanBrown
+                color = TabuanBrown
             )
         }
 
@@ -113,10 +113,10 @@ fun TaboanScreen(
                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                 ) {
                     Text(
-                        text = "Discover Taboan Stalls",
+                        text = "Discover Tabuan Stalls",
                         fontSize = 25.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TaboanBrown
+                        color = TabuanBrown
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -124,7 +124,7 @@ fun TaboanScreen(
                     Text(
                         text = "Explore food and drinks from other registered sellers.",
                         fontSize = 14.sp,
-                        color = TaboanMutedBrown,
+                        color = TabuanMutedBrown,
                         lineHeight = 20.sp
                     )
                 }
@@ -136,7 +136,7 @@ fun TaboanScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = TaboanWhiteCream
+                            containerColor = TabuanWhiteCream
                         )
                     ) {
                         Column(
@@ -149,7 +149,7 @@ fun TaboanScreen(
                                 text = "No Available Stalls Yet",
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TaboanBrown
+                                color = TabuanBrown
                             )
 
                             Spacer(modifier = Modifier.height(5.dp))
@@ -157,7 +157,7 @@ fun TaboanScreen(
                             Text(
                                 text = "Approved seller stalls will appear here.",
                                 fontSize = 13.sp,
-                                color = TaboanMutedBrown
+                                color = TabuanMutedBrown
                             )
                         }
                     }
@@ -175,7 +175,7 @@ fun TaboanScreen(
                             },
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = TaboanWhiteCream
+                            containerColor = TabuanWhiteCream
                         ),
                         elevation = CardDefaults.cardElevation(
                             defaultElevation = 2.dp
@@ -206,7 +206,7 @@ fun TaboanScreen(
                                     text = stall.name,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = TaboanBrown
+                                    color = TabuanBrown
                                 )
 
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -214,7 +214,7 @@ fun TaboanScreen(
                                 Text(
                                     text = stall.description,
                                     fontSize = 12.sp,
-                                    color = TaboanMutedBrown
+                                    color = TabuanMutedBrown
                                 )
 
                                 Spacer(modifier = Modifier.height(7.dp))
@@ -223,14 +223,14 @@ fun TaboanScreen(
                                     text = "View Menu",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = TaboanOrange
+                                    color = TabuanOrange
                                 )
                             }
 
                             Icon(
                                 imageVector = Icons.Outlined.ArrowForward,
                                 contentDescription = "View stall",
-                                tint = TaboanOrange
+                                tint = TabuanOrange
                             )
                         }
                     }
@@ -245,7 +245,7 @@ fun TaboanScreen(
                         .padding(top = 8.dp, bottom = 24.dp),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = TaboanLightPeach
+                        containerColor = TabuanLightPeach
                     )
                 ) {
                     Column(
@@ -257,7 +257,7 @@ fun TaboanScreen(
                             text = "Want to Sell on CanteenGo?",
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TaboanBrown
+                            color = TabuanBrown
                         )
 
                         Spacer(modifier = Modifier.height(6.dp))
@@ -265,7 +265,7 @@ fun TaboanScreen(
                         Text(
                             text = "Have your own food stall? Register your stall and start showcasing your products to customers.",
                             fontSize = 13.sp,
-                            color = TaboanMutedBrown,
+                            color = TabuanMutedBrown,
                             lineHeight = 19.sp
                         )
 
@@ -276,7 +276,7 @@ fun TaboanScreen(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = TaboanOrange
+                                containerColor = TabuanOrange
                             )
                         ) {
                             Row(
@@ -307,8 +307,8 @@ fun TaboanScreen(
 
 @Preview(showBackground = true)
 @Composable
-fun TaboanScreenPreview() {
+fun TabuanScreenPreview() {
     MaterialTheme {
-        TaboanScreen()
+        TabuanScreen()
     }
 }

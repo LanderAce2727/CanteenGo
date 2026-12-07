@@ -27,6 +27,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.canteengo.ui.theme.CanteenGoTheme
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 
 private val HistoryPeach = Color(0xFFFFF0DC)
 private val HistoryLightPeach = Color(0xFFFFE2C2)
@@ -149,7 +152,7 @@ fun ProfileOrderHistoryScreen(
             )
         }
 
-        // Filter tabs
+        // Filter tabs (full width, with counts)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -157,37 +160,28 @@ fun ProfileOrderHistoryScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf("All", "Completed", "Cancelled").forEach { filter ->
-
-                val isSelected = selectedFilter == filter
-
-                Box(
-                    modifier = Modifier
-                        .background(
-                            color = if (isSelected)
-                                HistoryOrange
-                            else
-                                HistoryLightPeach,
-                            shape = RoundedCornerShape(50.dp)
+                val count = if (filter == "All") orders.size
+                else orders.count { it.status == filter }
+                FilterChip(
+                    selected = selectedFilter == filter,
+                    onClick = { selectedFilter = filter },
+                    modifier = Modifier.weight(1f),
+                    label = {
+                        Text(
+                            "$filter ($count)",
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            fontSize = 12.sp
                         )
-                        .clickable {
-                            selectedFilter = filter
-                        }
-                        .padding(horizontal = 15.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = filter,
-                        color = if (isSelected)
-                            Color.White
-                        else
-                            HistoryBrown,
-                        fontWeight = if (isSelected)
-                            FontWeight.SemiBold
-                        else
-                            FontWeight.Medium,
-                        style = MaterialTheme.typography.labelLarge
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = HistoryOrange,
+                        selectedLabelColor = Color.White,
+                        containerColor = HistoryCream,
+                        labelColor = HistoryBrown
                     )
-                }
+                )
             }
         }
 
@@ -402,21 +396,16 @@ private fun HistoryOrderCard(
     onViewDetails: () -> Unit
 ) {
     Card(
+        onClick = onViewDetails,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = HistoryCream
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = HistoryCream),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-
-            // Order number and status
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -427,52 +416,37 @@ private fun HistoryOrderCard(
                     color = HistoryBrown,
                     fontWeight = FontWeight.Bold
                 )
-
                 HistoryStatusBadge(order.status)
             }
 
-            // Items
             Row(
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(54.dp)
-                        .background(
-                            HistoryLightPeach,
-                            RoundedCornerShape(14.dp)
-                        ),
+                        .size(44.dp)
+                        .background(HistoryLightPeach, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ShoppingBag,
                         contentDescription = null,
                         tint = HistoryOrange,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = order.items.first(),
+                        text = order.items.joinToString(", "),
                         color = HistoryBrown,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-
-                    if (order.items.size > 1) {
-                        Text(
-                            text = "+ ${order.items.size - 1} more item(s)",
-                            color = HistoryMutedBrown,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-
                     Text(
-                        text = "${order.quantity} items",
+                        text = "${order.quantity} items · ${order.paymentMethod}",
                         color = HistoryMutedBrown,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -485,79 +459,11 @@ private fun HistoryOrderCard(
                 )
             }
 
-            // Date
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.CalendarToday,
-                    contentDescription = null,
-                    tint = HistoryMutedBrown,
-                    modifier = Modifier.size(16.dp)
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Text(
-                    text = order.date,
-                    color = HistoryMutedBrown,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            // Payment
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = if (order.paymentMethod == "Cash")
-                        Icons.Outlined.Payments
-                    else
-                        Icons.Outlined.CreditCard,
-                    contentDescription = null,
-                    tint = HistoryOrange,
-                    modifier = Modifier.size(18.dp)
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Text(
-                    text = "Payment: ${order.paymentMethod}",
-                    color = HistoryBrown,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            HorizontalDivider(
-                color = HistoryLightPeach
+            Text(
+                text = order.date,
+                color = HistoryMutedBrown,
+                style = MaterialTheme.typography.labelSmall
             )
-
-            // Details button
-            OutlinedButton(
-                onClick = onViewDetails,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = HistoryOrange
-                ),
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    HistoryOrange
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.ReceiptLong,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Text(
-                    text = "View Order Details",
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
         }
     }
 }

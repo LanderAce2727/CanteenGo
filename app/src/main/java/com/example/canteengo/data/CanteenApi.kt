@@ -12,7 +12,7 @@ import java.net.URL
 
 class ApiException(val status: Int, message: String) : IOException(message)
 
-data class ServerSession(val token: String, val username: String, val role: String)
+data class ServerSession(val token: String, val username: String, val role: String, val displayName: String = "")
 
 /** Runs requests off the UI thread. Tokens stay in memory and are never logged. */
 class CanteenApi(address: String) {
@@ -88,7 +88,8 @@ class CanteenApi(address: String) {
         val json = JSONObject(request("POST", "/api/auth/google",
             body = JSONObject().put("id_token", idToken)
                 .put("portal", if (portal == LoginPortal.ADMIN) "admin" else "customer")))
-        return ServerSession(json.getString("access_token"), json.getString("username"), json.getString("role"))
+        return ServerSession(json.getString("access_token"), json.getString("username"),
+            json.getString("role"), json.optString("display_name", ""))
     }
 
     suspend fun logout(token: String) { request("POST", "/api/auth/logout", token) }

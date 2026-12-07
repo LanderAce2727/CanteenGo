@@ -170,7 +170,8 @@ def create_app(db_path=None):
            db.execute("INSERT INTO sessions VALUES (?,?,?)",
                       (token_hash(raw_token), row["id"], now + SESSION_SECONDS))
         return {"access_token": raw_token, "token_type": "bearer", "expires_in": SESSION_SECONDS,
-               "username": row["username"], "role": row["role"]}
+                "username": row["username"], "role": row["role"],
+                "display_name": str(claims.get("name") or "").strip()[:60]}
 
     @api.post("/api/auth/logout", status_code=204)
     def logout(user=Depends(current_user), credentials=Depends(BEARER)):

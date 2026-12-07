@@ -47,7 +47,8 @@ import com.example.canteengo.data.php
 import com.example.canteengo.ui.theme.CanteenGoTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 private val MenuPeach = Color(0xFFFFF0DC)
 private val MenuLightPeach = Color(0xFFFFE2C2)
 private val MenuOrange = Color(0xFFE87524)
@@ -224,73 +225,42 @@ fun MenuManageScreen(
         ) {
 
             // HEADER
-            Column(
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     "CanteenGo Management",
                     color = MenuMutedBrown,
                     style = MaterialTheme.typography.bodyMedium
                 )
 
-                Text(
-                    "Manage Menu",
-                    color = MenuBrown,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Manage Menu",
+                        color = MenuBrown,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
 
-                Text(
-                    "Add, edit, and manage your food items.",
-                    color = MenuMutedBrown
-                )
+                    FilledIconButton(
+                        onClick = { openAddDialog() },
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MenuOrange
+                        )
+                    ) {
+                        Icon(
+                            Icons.Outlined.Add,
+                            contentDescription = "Add new food",
+                            tint = Color.White
+                        )
+                    }
+                }
             }
 
-            // SUMMARY
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                MenuSummaryCard(
-                    title = "Total Foods",
-                    value = foods.size.toString(),
-                    modifier = Modifier.weight(1f)
-                )
 
-                MenuSummaryCard(
-                    title = "Available",
-                    value = foods.count {
-                        (stockAmounts[it.id] ?: 0) > 0
-                    }.toString(),
-                    modifier = Modifier.weight(1f)
-                )
-
-                MenuSummaryCard(
-                    title = "Out of Stock",
-                    value = foods.count {
-                        (stockAmounts[it.id] ?: 0) <= 0
-                    }.toString(),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // ADD FOOD BUTTON
-            Button(
-                onClick = { openAddDialog() },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MenuOrange
-                )
-            ) {
-                Icon(
-                    Icons.Outlined.Add,
-                    contentDescription = null
-                )
-
-                Spacer(Modifier.width(8.dp))
-
-                Text("Add New Food")
-            }
 
             // SEARCH
             OutlinedTextField(
@@ -314,21 +284,26 @@ fun MenuManageScreen(
                 )
             )
 
-            // CATEGORY FILTER
+            // CATEGORY FILTER (full width, with counts)
             Row(
-                modifier = Modifier.horizontalScroll(
-                    rememberScrollState()
-                ),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 categories.forEach { category ->
+                    val count = if (category == "All") foods.size
+                    else foods.count { it.category.equals(category, ignoreCase = true) }
                     FilterChip(
                         selected = selectedCategory == category,
-                        onClick = {
-                            selectedCategory = category
-                        },
+                        onClick = { selectedCategory = category },
+                        modifier = Modifier.weight(1f),
                         label = {
-                            Text(category)
+                            Text(
+                                "$category ($count)",
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                fontSize = 11.sp
+                            )
                         },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MenuLightPeach,
@@ -351,8 +326,10 @@ fun MenuManageScreen(
                     fontWeight = FontWeight.Bold
                 )
 
+                val outOfStock = foods.count { (stockAmounts[it.id] ?: 0) <= 0 }
                 Text(
-                    "${filteredFoods.size} items",
+                    if (outOfStock > 0) "${filteredFoods.size} items · $outOfStock out of stock"
+                    else "${filteredFoods.size} items",
                     color = MenuMutedBrown,
                     style = MaterialTheme.typography.bodySmall
                 )

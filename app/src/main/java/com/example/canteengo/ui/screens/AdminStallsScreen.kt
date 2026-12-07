@@ -24,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.canteengo.ui.theme.CanteenGoTheme
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 
 private val StallsPeach = Color(0xFFFFF0DC)
 private val StallsLightPeach = Color(0xFFFFE2C2)
@@ -93,6 +96,8 @@ fun AdminStallsScreen(
         mutableStateOf("")
     }
 
+    var selectedStatus by remember { mutableStateOf("Pending") }
+
     val pendingRegistrations = registrations.filter {
         it.status == "Pending" &&
                 (
@@ -134,64 +139,43 @@ fun AdminStallsScreen(
         ) {
 
             // HEADER
-            Column(
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     "CanteenGo Management",
                     color = StallsMutedBrown,
                     style = MaterialTheme.typography.bodyMedium
                 )
-
                 Text(
                     "Stall Registrations",
                     color = StallsBrown,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
-
-                Text(
-                    "Review and manage stall registration requests.",
-                    color = StallsMutedBrown
-                )
             }
-
-            // SUMMARY
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            // STATUS TABS WITH COUNTS
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    "Registration Overview",
-                    color = StallsBrown,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    StallsSummaryCard(
-                        title = "Pending",
-                        value = registrations.count {
-                            it.status == "Pending"
-                        }.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    StallsSummaryCard(
-                        title = "Approved",
-                        value = registrations.count {
-                            it.status == "Approved"
-                        }.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    StallsSummaryCard(
-                        title = "Rejected",
-                        value = registrations.count {
-                            it.status == "Rejected"
-                        }.toString(),
-                        modifier = Modifier.weight(1f)
+                listOf("Pending", "Approved", "Rejected").forEach { status ->
+                    FilterChip(
+                        selected = selectedStatus == status,
+                        onClick = { selectedStatus = status },
+                        modifier = Modifier.weight(1f),
+                        label = {
+                            Text(
+                                "$status (${registrations.count { it.status == status }})",
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontSize = 12.sp
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = StallsLightPeach,
+                            selectedLabelColor = StallsDarkOrange
+                        )
                     )
                 }
             }
@@ -199,13 +183,9 @@ fun AdminStallsScreen(
             // SEARCH
             OutlinedTextField(
                 value = searchText,
-                onValueChange = {
-                    searchText = it
-                },
+                onValueChange = { searchText = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = {
-                    Text("Search stall or owner...")
-                },
+                placeholder = { Text("Search stall or owner...") },
                 leadingIcon = {
                     Icon(
                         Icons.Outlined.Storefront,
@@ -221,6 +201,44 @@ fun AdminStallsScreen(
                     unfocusedTextColor = StallsBrown
                 )
             )
+
+            // ONLY THE SELECTED STATUS IS SHOWN
+            fun setStatus(id: String, status: String) {
+                val index = registrations.indexOfFirst { it.id == id }
+                if (index >= 0) {
+                    registrations[index] = registrations[index].copy(status = status)
+                }
+            }
+
+            val visible = when (selectedStatus) {
+                "Approved" -> approvedRegistrations
+                "Rejected" -> rejectedRegistrations
+                else -> pendingRegistrations
+            }
+
+            if (visible.isEmpty()) {
+                EmptyStallSection(
+                    message = when (selectedStatus) {
+                        "Approved" -> "No approved stalls yet."
+                        "Rejected" -> "No rejected registrations."
+                        else -> "No pending registrations."
+                    }
+                )
+            } else {
+                visible.forEach { stall ->
+                    if (selectedStatus == "Pending") {
+                        PendingStallCard(
+                            stall = stall,
+                            onApprove = { setStatus(stall.id, "Approved") },
+                            onReject = { setStatus(stall.id, "Rejected") }
+                        )
+                    } else {
+                        ReviewedStallCard(stall = stall)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
 
             // PENDING REGISTRATIONS
             Column(
@@ -301,7 +319,7 @@ fun AdminStallsScreen(
                     Text(
                         "Approved Stalls",
                         color = StallsBrown,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
 
@@ -314,7 +332,7 @@ fun AdminStallsScreen(
                 Text(
                     "These stall registrations have been approved by the admin.",
                     color = StallsMutedBrown,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.titleMedium,
                 )
 
                 if (approvedRegistrations.isEmpty()) {
@@ -342,7 +360,7 @@ fun AdminStallsScreen(
                     Text(
                         "Rejected Registrations",
                         color = StallsBrown,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
 

@@ -15,11 +15,15 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 
 
 @Composable
 fun FoodCard(food: FoodItem, onAdd: () -> Unit) {
     Card(
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
@@ -27,32 +31,53 @@ fun FoodCard(food: FoodItem, onAdd: () -> Unit) {
     ) {
         Column(
             Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
 
-            if (food.imageRes != null) {
-                Image(
-                    painter = painterResource(id = food.imageRes),
-                    contentDescription = food.name,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(130.dp)
-                        .clip(RoundedCornerShape(16.dp)),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Text(food.emoji, fontSize = 44.sp)
+            // Same image area for every card, with or without a photo
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(130.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                if (food.imageRes != null) {
+                    Image(
+                        painter = painterResource(id = food.imageRes),
+                        contentDescription = food.name,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text(food.emoji, fontSize = 44.sp)
+                }
             }
 
             Text(
                 food.category,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1
             )
 
-            Text(food.name, style = MaterialTheme.typography.titleMedium)
+            // Always reserve two lines so short and long names line up
+            Text(
+                food.name,
+                style = MaterialTheme.typography.titleMedium,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
 
-            Text(food.description, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                food.description,
+                style = MaterialTheme.typography.bodyMedium,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
 
             Text(
                 php(food.priceCentavos),
@@ -72,7 +97,6 @@ fun FoodCard(food: FoodItem, onAdd: () -> Unit) {
         }
     }
 }
-
 
 @Composable
 fun QuantitySelector(name: String, quantity: Int, onChange: (Int) -> Unit) {

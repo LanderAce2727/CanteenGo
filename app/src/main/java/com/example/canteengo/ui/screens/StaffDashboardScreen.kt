@@ -26,6 +26,12 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.ui.graphics.vector.ImageVector
 
 private val StaffPeach = Color(0xFFFFF0DC)
 private val StaffOrange = Color(0xFFE87524)
@@ -211,88 +217,78 @@ private fun StaffOverviewScreen(
             }
         }
 
-        // OVERVIEW
+        // OVERVIEW TILES
         item {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "Overview",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = StaffBrown
-                )
+            val newOrders = orders.count { it.status == OrderStatus.PLACED }
+            val preparing = orders.count { it.status == OrderStatus.PREPARING }
+            val ready = orders.count { it.status == OrderStatus.READY }
+            val completionRate =
+                if (orders.isEmpty()) 0f else completedOrders.size / orders.size.toFloat()
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    StaffSummaryCard(
-                        title = "Active",
-                        count = activeOrders.size.toString(),
-                        modifier = Modifier.weight(1f)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StaffStatTile(
+                        "New", newOrders, Icons.Outlined.Schedule,
+                        Color(0xFFE89B36), Modifier.weight(1f)
                     )
-
-                    StaffSummaryCard(
-                        title = "Preparing",
-                        count = orders.count {
-                            it.status == OrderStatus.PREPARING
-                        }.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    StaffSummaryCard(
-                        title = "Ready",
-                        count = orders.count {
-                            it.status == OrderStatus.READY
-                        }.toString(),
-                        modifier = Modifier.weight(1f)
+                    StaffStatTile(
+                        "Preparing", preparing, Icons.Outlined.Restaurant,
+                        Color(0xFF405A9C), Modifier.weight(1f)
                     )
                 }
-            }
-        }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StaffStatTile(
+                        "Ready", ready, Icons.Outlined.NotificationsActive,
+                        StaffOrange, Modifier.weight(1f)
+                    )
+                    StaffStatTile(
+                        "Completed", completedOrders.size, Icons.Outlined.CheckCircle,
+                        Color(0xFF548B58), Modifier.weight(1f)
+                    )
+                }
 
-        // COMPLETED ORDERS SUMMARY
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = StaffOrange
-                ),
-                elevation = CardDefaults.cardElevation(
-                    defaultElevation = 0.dp
-                )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = StaffCream),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            "Completed Orders",
-                            color = Color.White.copy(alpha = 0.85f),
-                            style = MaterialTheme.typography.bodyMedium
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                "Orders completed",
+                                color = StaffBrown,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "${(completionRate * 100).toInt()}%",
+                                color = StaffDarkOrange,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { completionRate },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp),
+                            color = Color(0xFF548B58),
+                            trackColor = StaffLightPeach,
+                            strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
                         )
-
-                        Text(
-                            completedOrders.size.toString(),
-                            color = Color.White,
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold
-                        )
+                        if (newOrders > 0) {
+                            Text(
+                                "$newOrders new order(s) waiting to be started",
+                                color = Color(0xFF9A5B13),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
-
-                    Text(
-                        "✓",
-                        color = Color.White,
-                        style = MaterialTheme.typography.headlineLarge
-                    )
                 }
             }
         }
@@ -893,6 +889,53 @@ private fun StaffDashboardScreenPreview() {
                 orders = sampleOrders,
                 onAdvance = {}
             )
+        }
+    }
+}
+
+@Composable
+private fun StaffStatTile(
+    label: String,
+    value: Int,
+    icon: ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = StaffCream),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .background(accent.copy(alpha = 0.15f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = accent)
+            }
+            Column {
+                Text(
+                    value.toString(),
+                    color = StaffBrown,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    label,
+                    color = StaffMutedBrown,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1
+                )
+            }
         }
     }
 }

@@ -63,6 +63,7 @@ fun SignUpScreen(
 
     ) {
 
+        Spacer(modifier = Modifier.height(20.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -79,7 +80,7 @@ fun SignUpScreen(
                 Text("Go back", color = DarkOrange, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(modifier = Modifier.height(25.dp))
 
         // LOGO
         Image(
@@ -87,6 +88,8 @@ fun SignUpScreen(
             contentDescription = "CanteenGo Logo",
             modifier = Modifier.size(150.dp)
         )
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         // HEADER
         Text(
@@ -297,9 +300,8 @@ fun SignUpScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedButton(
-                    onClick = {
-                        // Google sign-in will be connected later
-                    },
+                    onClick = onGoogle,
+                    enabled = !busy,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
@@ -350,7 +352,7 @@ fun SignUpScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(30.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Text(
             text = "Davao del Norte State College",
@@ -359,7 +361,7 @@ fun SignUpScreen(
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(25.dp))
+        Spacer(modifier = Modifier.height(15.dp))
     }
 }
 

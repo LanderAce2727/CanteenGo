@@ -35,6 +35,7 @@ private val StaffPeach = Color(0xFFFFF0DC)
 private val StaffLightPeach = Color(0xFFFFE2C2)
 private val StaffOrange = Color(0xFFE87524)
 private val StaffDarkOrange = Color(0xFFB95319)
+private val ReportsMutedBrown = Color(0xFF8A674F)
 private val StaffBrown = Color(0xFF60391F)
 private val StaffMutedBrown = Color(0xFF8A674F)
 private val StaffCream = Color(0xFFFFFAF4)
@@ -188,86 +189,41 @@ fun AdminStaffScreen(
         ) {
 
             // HEADER
-            Column(
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     "CanteenGo Management",
                     color = StaffMutedBrown,
                     style = MaterialTheme.typography.bodyMedium
                 )
 
-                Text(
-                    "Staff Management",
-                    color = StaffBrown,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    "Manage your canteen staff members.",
-                    color = StaffMutedBrown
-                )
-            }
-
-            // SUMMARY CARDS
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "Staff Overview",
-                    color = StaffBrown,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StaffSummaryCard(
-                        title = "Total Staff",
-                        value = staffMembers.size.toString(),
+                    Text(
+                        "Staff Management",
+                        color = StaffBrown,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
 
-                    StaffSummaryCard(
-                        title = "Active",
-                        value = staffMembers.count {
-                            it.isActive
-                        }.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    StaffSummaryCard(
-                        title = "Inactive",
-                        value = staffMembers.count {
-                            !it.isActive
-                        }.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
+                    FilledIconButton(
+                        onClick = { openAddDialog() },
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = StaffOrange
+                        )
+                    ) {
+                        Icon(
+                            Icons.Outlined.Add,
+                            contentDescription = "Add new staff",
+                            tint = Color.White
+                        )
+                    }
                 }
             }
 
-            // ADD STAFF BUTTON
-            Button(
-                onClick = {
-                    openAddDialog()
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = StaffOrange
-                )
-            ) {
-                Icon(
-                    Icons.Outlined.Add,
-                    contentDescription = null
-                )
-
-                Spacer(Modifier.width(8.dp))
-
-                Text("Add New Staff")
-            }
 
             // SEARCH
             OutlinedTextField(
@@ -303,20 +259,28 @@ fun AdminStaffScreen(
                     fontWeight = FontWeight.Bold
                 )
 
+                // FILTERS (full width, with counts)
                 Row(
-                    modifier = Modifier.horizontalScroll(
-                        rememberScrollState()
-                    ),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     filters.forEach { filter ->
+                        val count = when (filter) {
+                            "Active" -> staffMembers.count { it.isActive }
+                            "Inactive" -> staffMembers.count { !it.isActive }
+                            else -> staffMembers.size
+                        }
                         FilterChip(
                             selected = selectedFilter == filter,
-                            onClick = {
-                                selectedFilter = filter
-                            },
+                            onClick = { selectedFilter = filter },
+                            modifier = Modifier.weight(1f),
                             label = {
-                                Text(filter)
+                                Text(
+                                    "$filter ($count)",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 1
+                                )
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = StaffLightPeach,
@@ -325,26 +289,6 @@ fun AdminStaffScreen(
                         )
                     }
                 }
-            }
-
-            // STAFF LIST HEADER
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Staff Members",
-                    color = StaffBrown,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    "${filteredStaff.size} members",
-                    color = StaffMutedBrown,
-                    style = MaterialTheme.typography.bodySmall
-                )
             }
 
             // STAFF LIST
@@ -684,42 +628,6 @@ fun AdminStaffScreen(
     }
 }
 
-// SUMMARY CARD
-@Composable
-private fun StaffSummaryCard(
-    title: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = StaffCream
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Text(
-                title,
-                color = StaffMutedBrown,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1
-            )
-
-            Text(
-                value,
-                color = StaffDarkOrange,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
 
 // STAFF CARD
 @Composable

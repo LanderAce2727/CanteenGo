@@ -24,6 +24,8 @@ class CanteenViewModel : ViewModel() {
         private set
     var username by mutableStateOf("")
         private set
+    var displayName by mutableStateOf("")
+        private set
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
@@ -47,6 +49,7 @@ class CanteenViewModel : ViewModel() {
         isOnline = false
         role = "student"
         username = ""
+        displayName = ""
         cart = emptyList()
         orders = emptyList()
         foods = DemoMenu.foods
@@ -96,6 +99,7 @@ class CanteenViewModel : ViewModel() {
             isOnline = true
             role = signedIn.role
             username = signedIn.username
+            displayName = signedIn.displayName
             foods = menu
             orders = savedOrders
             cart = emptyList()

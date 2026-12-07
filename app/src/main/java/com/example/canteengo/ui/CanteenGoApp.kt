@@ -100,7 +100,7 @@ fun CanteenGoApp(model: CanteenViewModel) {
                 color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    if (model.isOnline) "Signed in as ${model.username} · ${model.role} · Refresh for updates"
+                    if (model.isOnline) "Signed in as ${model.displayName.ifBlank { model.username }} · ${model.role} · Refresh for updates"
                     else "Local demo · Orders are not sent to the canteen",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp)
                 )
@@ -137,11 +137,10 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         onStaff = {
                             loginPortalName = LoginPortal.ADMIN.name
                             if (model.isOnline) route = accountHome() else connecting = true
-                        },
-                        onConnect = { route = if (model.isOnline) accountHome() else HOME.name }
+                        }
                     )
                     HOME -> HomeScreen(
-                        studentName = if (model.isOnline) model.username else "Student",
+                        studentName = if (model.isOnline) model.displayName.substringBefore(' ').ifBlank { model.username } else "Student",
                         foods = model.foods,
                         onCategory = { category = it; route = MENU.name },
                         onMenuClick = { route = MENU.name },

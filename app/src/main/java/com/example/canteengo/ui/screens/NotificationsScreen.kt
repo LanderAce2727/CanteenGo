@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.canteengo.ui.theme.CanteenGoTheme
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 
 private val NotificationPeach = Color(0xFFFFF0DC)
 private val NotificationLightPeach = Color(0xFFFFE2C2)
@@ -111,7 +113,7 @@ fun NotificationsScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .padding(start = 12.dp, end = 20.dp, top = 8.dp, bottom = 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
@@ -159,67 +161,82 @@ fun NotificationsScreen(
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(
+                    onClick = {  }
+                ) {  }
+            }
+        }
+
+        // Filter tabs (full width, with counts)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 0.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("All", "Orders", "Updates").forEach { filter ->
+                val count = if (filter == "All") notifications.size
+                else notifications.count { it.category == filter }
+                FilterChip(
+                    selected = selectedFilter == filter,
+                    onClick = { selectedFilter = filter },
+                    modifier = Modifier.weight(1f),
+                    label = {
+                        Text(
+                            "$filter ($count)",
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            fontSize = 12.sp
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = NotificationOrange,
+                        selectedLabelColor = Color.White,
+                        containerColor = NotificationCream,
+                        labelColor = NotificationBrown
+                    )
+                )
+            }
+        }
+
+        // Mark all as read (small, below filters)
+        if (unreadCount > 0) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (unreadCount > 0) "Stay up to date with your orders" else "You're all caught up!",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NotificationMutedBrown
+                )
+
+                TextButton(
                     onClick = {
                         for (i in notifications.indices) {
                             notifications[i] =
                                 notifications[i].copy(unread = false)
                         }
-                    }
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DoneAll,
                         contentDescription = null,
                         tint = NotificationOrange,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(16.dp)
                     )
 
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
 
                     Text(
                         text = "Mark all as read",
                         color = NotificationOrange,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        }
-
-        // Filter tabs
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf("All", "Orders", "Updates").forEach { filter ->
-
-                val isSelected = selectedFilter == filter
-
-                Box(
-                    modifier = Modifier
-                        .background(
-                            color = if (isSelected)
-                                NotificationOrange
-                            else
-                                NotificationLightPeach,
-                            shape = RoundedCornerShape(50.dp)
-                        )
-                        .clickable {
-                            selectedFilter = filter
-                        }
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = filter,
-                        color = if (isSelected)
-                            Color.White
-                        else
-                            NotificationBrown,
-                        fontWeight = if (isSelected)
-                            FontWeight.SemiBold
-                        else
-                            FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
             }
@@ -231,8 +248,7 @@ fun NotificationsScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 12.dp, bottom = 24.dp),
+                .padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 

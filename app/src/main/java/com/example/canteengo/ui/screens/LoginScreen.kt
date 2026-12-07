@@ -60,6 +60,7 @@ fun LoginScreen(
     )
     {
 
+        Spacer(modifier = Modifier.height(20.dp))
         // GO BACK (top right)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -76,7 +77,7 @@ fun LoginScreen(
                 Text("Go back", color = DarkOrange, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(25.dp))
 
         // LOGO
         Image(
@@ -85,7 +86,7 @@ fun LoginScreen(
             modifier = Modifier.size(150.dp)
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         // HEADER
         Text(
@@ -199,7 +200,7 @@ fun LoginScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(15.dp))
 
                 // LOGIN BUTTON
                 Button(
@@ -225,7 +226,7 @@ fun LoginScreen(
                 }
 
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(15.dp))
 
                 // DIVIDER
                 Row(

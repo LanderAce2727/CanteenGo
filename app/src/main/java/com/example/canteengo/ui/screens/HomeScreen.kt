@@ -196,7 +196,7 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            text = "TABOAN",
+                            text = "TABUAN",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = BrownText
@@ -223,7 +223,7 @@ fun HomeScreen(
 
                     Icon(
                         imageVector = Icons.Outlined.ArrowForward,
-                        contentDescription = "Open Taboan",
+                        contentDescription = "Open Tabuan",
                         tint = DarkOrange,
                         modifier = Modifier.size(22.dp)
                     )
@@ -277,7 +277,8 @@ fun HomeScreen(
                     text = "Popular Today",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = BrownText
+                    color = BrownText,
+
                 )
 
                 TextButton(onClick = onMenuClick) {
@@ -483,7 +484,10 @@ private fun FoodCard(
                 text = name,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = BrownText
+                color = BrownText,
+                minLines = 2,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
 
             Spacer(modifier = Modifier.height(4.dp))
