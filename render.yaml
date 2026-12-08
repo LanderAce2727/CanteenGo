@@ -16,3 +16,5 @@ services:
         value: "3.13.14"
       - key: DATABASE_URL
         sync: false
+      - key: GOOGLE_WEB_CLIENT_ID
+        sync: false

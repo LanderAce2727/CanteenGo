@@ -36,3 +36,8 @@ class StatusChange(StrictModel):
 
 class StockChange(StrictModel):
     stock: Annotated[int, Field(strict=True, ge=0, le=10000)]
+
+
+class GoogleLogin(StrictModel):
+    id_token: Annotated[str, Field(min_length=20, max_length=4096)]
+    portal: Literal["customer", "admin"] = "customer"

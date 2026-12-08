@@ -32,6 +32,7 @@ private val OrdersLightPeach = Color(0xFFFFE2C2)
 private val OrdersOrange = Color(0xFFE87524)
 private val OrdersDarkOrange = Color(0xFFB95319)
 private val OrdersBrown = Color(0xFF60391F)
+private val ReportsMutedBrown = Color(0xFF8A674F)
 private val OrdersMutedBrown = Color(0xFF8A674F)
 private val OrdersCream = Color(0xFFFFFAF4)
 
@@ -162,85 +163,20 @@ fun AdminOrdersScreen(
         ) {
 
             // HEADER
-            Column(
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     "CanteenGo Management",
                     color = OrdersMutedBrown,
                     style = MaterialTheme.typography.bodyMedium
                 )
-
                 Text(
                     "Order Management",
                     color = OrdersBrown,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold
                 )
-
-                Text(
-                    "View and monitor all customer orders.",
-                    color = OrdersMutedBrown
-                )
             }
 
-            // SUMMARY CARDS
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "Order Overview",
-                    color = OrdersBrown,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OrdersSummaryCard(
-                        title = "Total Orders",
-                        value = orders.size.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    OrdersSummaryCard(
-                        title = "Pending",
-                        value = orders.count {
-                            it.status == "Pending"
-                        }.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OrdersSummaryCard(
-                        title = "Preparing",
-                        value = orders.count {
-                            it.status == "Preparing"
-                        }.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    OrdersSummaryCard(
-                        title = "Ready",
-                        value = orders.count {
-                            it.status == "Ready"
-                        }.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    OrdersSummaryCard(
-                        title = "Completed",
-                        value = orders.count {
-                            it.status == "Completed"
-                        }.toString(),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
 
             // SEARCH BAR
             OutlinedTextField(
@@ -266,37 +202,23 @@ fun AdminOrdersScreen(
                 )
             )
 
-            // ORDER FILTERS
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            // ORDER FILTERS (with counts)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    "Filter Orders",
-                    color = OrdersBrown,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Row(
-                    modifier = Modifier.horizontalScroll(
-                        rememberScrollState()
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    filters.forEach { filter ->
-                        FilterChip(
-                            selected = selectedFilter == filter,
-                            onClick = {
-                                selectedFilter = filter
-                            },
-                            label = {
-                                Text(filter)
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = OrdersLightPeach,
-                                selectedLabelColor = OrdersDarkOrange
-                            )
+                filters.forEach { filter ->
+                    val count = if (filter == "All") orders.size
+                    else orders.count { it.status == filter }
+                    FilterChip(
+                        selected = selectedFilter == filter,
+                        onClick = { selectedFilter = filter },
+                        label = { Text("$filter ($count)") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = OrdersLightPeach,
+                            selectedLabelColor = OrdersDarkOrange
                         )
-                    }
+                    )
                 }
             }
 

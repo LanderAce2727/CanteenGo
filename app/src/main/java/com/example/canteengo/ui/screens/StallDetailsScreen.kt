@@ -217,62 +217,67 @@ fun StallDetailsScreen(
 
             // STALL INFORMATION
             item {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        "Yoki Bake",
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = StallBrown
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "Yoki Bake",
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = StallBrown,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        Surface(
+                            color = StallLightPeach,
+                            shape = RoundedCornerShape(50.dp)
+                        ) {
+                            Text(
+                                "Registered Seller",
+                                modifier = Modifier.padding(
+                                    horizontal = 10.dp,
+                                    vertical = 5.dp
+                                ),
+                                color = StallBrown,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                    }
 
                     Text(
                         "Delicious meals and snacks",
                         fontSize = 14.sp,
                         color = StallMuted
                     )
-
-                    Surface(
-                        color = StallLightPeach,
-                        shape = RoundedCornerShape(50.dp)
-                    ) {
-                        Text(
-                            "Registered Seller",
-                            modifier = Modifier.padding(
-                                horizontal = 12.dp,
-                                vertical = 6.dp
-                            ),
-                            color = StallBrown,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
                 }
             }
 
-            // MENU HEADER
-            item {
-                Text(
-                    "Stall Menu",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = StallBrown
-                )
-            }
-
-            // CATEGORY FILTER
+            // CATEGORY FILTER (full width, with counts)
             item {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     categories.forEach { category ->
+                        val count = if (category == "All") sampleStallProducts.size
+                        else sampleStallProducts.count { it.category == category }
                         FilterChip(
                             selected = selectedCategory == category,
-                            onClick = {
-                                selectedCategory = category
+                            onClick = { selectedCategory = category },
+                            modifier = Modifier.weight(1f),
+                            label = {
+                                Text(
+                                    "$category ($count)",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 1
+                                )
                             },
-                            label = { Text(category) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = StallOrange,
                                 selectedLabelColor = Color.White,
@@ -283,6 +288,7 @@ fun StallDetailsScreen(
                     }
                 }
             }
+
 
             // PRODUCTS
             items(filteredProducts, key = { it.id }) { product ->
@@ -306,59 +312,67 @@ fun StallDetailsScreen(
                             painter = painterResource(product.imageRes),
                             contentDescription = product.name,
                             modifier = Modifier
-                                .size(104.dp)
+                                .size(88.dp)
                                 .clip(RoundedCornerShape(14.dp)),
                             contentScale = ContentScale.Crop
                         )
 
                         Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 88.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                product.name,
-                                fontWeight = FontWeight.Bold,
-                                color = StallBrown,
-                                fontSize = 15.sp
-                            )
-
-                            Text(
-                                product.description,
-                                color = StallMuted,
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp
-                            )
-
-                            Text(
-                                "₱%.2f".format(product.price),
-                                color = StallOrange,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
-                            )
-
-                            Button(
-                                onClick = {
-                                    onAddToCart(product.name)
-                                },
-                                modifier = Modifier.height(36.dp),
-                                contentPadding = PaddingValues(
-                                    horizontal = 12.dp
-                                ),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = StallOrange
-                                ),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    "Add to Cart",
-                                    fontSize = 11.sp
+                                    product.name,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StallBrown,
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                 )
+
+                                Text(
+                                    product.description,
+                                    color = StallMuted,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    minLines = 2,
+                                    maxLines = 2,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "₱%.2f".format(product.price),
+                                    color = StallOrange,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+
+                                Button(
+                                    onClick = { onAddToCart(product.name) },
+                                    modifier = Modifier.height(34.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = StallOrange
+                                    ),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Add", fontSize = 12.sp)
+                                }
                             }
                         }
                     }

@@ -53,6 +53,9 @@ fun OrdersScreen(
 ) {
     var showDetails by remember { mutableStateOf(false) }
 
+    val active = orders.filter { it.status != OrderStatus.COMPLETED }
+    val past = orders.filter { it.status == OrderStatus.COMPLETED }
+
     val selectedOrder = orders.find {
         it.number == selectedNumber
     } ?: orders.firstOrNull()
@@ -98,165 +101,38 @@ fun OrdersScreen(
 
             } else {
 
-                // ACTIVE ORDERS
-                Text(
-                    text = "Active Orders (${orders.size})",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = BrownText
-                )
+                if (active.isEmpty()) {
+                    Text(
+                        "No active orders right now.",
+                        color = MutedBrown,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    Text(
+                        text = "Active Orders (${active.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = BrownText
+                    )
+                    active.forEach { order ->
+                        OrderCard(order) {
+                            onSelect(order.number)
+                            showDetails = true
+                        }
+                    }
+                }
 
-                orders.forEach { order ->
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = WhiteCream
-                        ),
-                        elevation = CardDefaults.cardElevation(
-                            defaultElevation = 2.dp
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Order #${order.number}",
-                                    fontWeight = FontWeight.Bold,
-                                    color = BrownText
-                                )
-
-                                OrderStatusLabel(order.status)
-                            }
-
-                            Text(
-                                text = order.customer,
-                                color = MutedBrown,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-
-                            // FOOD PREVIEW
-                            order.items.take(2).forEach { item ->
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-
-                                    if (item.food.imageRes != null) {
-                                        Image(
-                                            painter = painterResource(
-                                                item.food.imageRes
-                                            ),
-                                            contentDescription = item.food.name,
-                                            modifier = Modifier
-                                                .size(55.dp)
-                                                .clip(RoundedCornerShape(12.dp)),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(55.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(LightPeach),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                item.food.emoji,
-                                                style = MaterialTheme.typography.headlineMedium
-                                            )
-                                        }
-                                    }
-
-                                    Column(
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            item.food.name,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = BrownText
-                                        )
-
-                                        Text(
-                                            "Qty: ${item.quantity}",
-                                            color = MutedBrown,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
-
-                                    Text(
-                                        php(item.totalCentavos),
-                                        color = BrownText,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-
-                            if (order.items.size > 2) {
-                                Text(
-                                    text = "+ ${order.items.size - 2} more item(s)",
-                                    color = MutedBrown,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-
-                            HorizontalDivider(color = LightPeach)
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "${order.items.sumOf { it.quantity }} item(s)",
-                                    color = MutedBrown,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-
-                                Column(
-                                    horizontalAlignment = Alignment.End
-                                ) {
-                                    Text(
-                                        "Total",
-                                        color = MutedBrown,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-
-                                    Text(
-                                        php(order.totalCentavos),
-                                        color = Orange,
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                }
-                            }
-
-                            Button(
-                                onClick = {
-                                    onSelect(order.number)
-                                    showDetails = true
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Orange
-                                )
-                            ) {
-                                Text(
-                                    "View Order Details",
-                                    color = Color.White
-                                )
-                            }
+                if (past.isNotEmpty()) {
+                    Text(
+                        text = "Past Orders (${past.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = BrownText
+                    )
+                    past.forEach { order ->
+                        OrderCard(order) {
+                            onSelect(order.number)
+                            showDetails = true
                         }
                     }
                 }
@@ -489,22 +365,158 @@ private fun orderNavigationColors() =
 // ORDER STATUS LABEL
 @Composable
 private fun OrderStatusLabel(status: OrderStatus) {
+    val (background, text) = when (status) {
+        OrderStatus.PLACED -> Color(0xFFFFE7C2) to Color(0xFF9A5B13)
+        OrderStatus.PREPARING -> Color(0xFFE2E9FF) to Color(0xFF405A9C)
+        OrderStatus.READY -> Color(0xFFDDF1E0) to Color(0xFF397449)
+        OrderStatus.COMPLETED -> Color(0xFFE8E4DF) to Color(0xFF665B50)
+    }
     Surface(
         shape = RoundedCornerShape(50.dp),
-        color = LightPeach
+        color = background
     ) {
         Text(
             text = status.label,
-            modifier = Modifier.padding(
-                horizontal = 12.dp,
-                vertical = 6.dp
-            ),
-            color = BrownText,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            color = text,
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
+
+// ORDER CARD
+@Composable
+private fun OrderCard(order: Order, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = WhiteCream),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Order #${order.number.takeLast(6)}",
+                        fontWeight = FontWeight.Bold,
+                        color = BrownText
+                    )
+                    Text(
+                        text = "Pickup name: ${order.customer}",
+                        color = MutedBrown,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                OrderStatusLabel(order.status)
+            }
+
+            order.items.take(2).forEach { item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (item.food.imageRes != null) {
+                        Image(
+                            painter = painterResource(item.food.imageRes),
+                            contentDescription = item.food.name,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(LightPeach),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(item.food.emoji, style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            item.food.name,
+                            fontWeight = FontWeight.SemiBold,
+                            color = BrownText,
+                            maxLines = 1
+                        )
+                        Text(
+                            "Qty: ${item.quantity}",
+                            color = MutedBrown,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    Text(
+                        php(item.totalCentavos),
+                        color = BrownText,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            if (order.items.size > 2) {
+                Text(
+                    text = "+ ${order.items.size - 2} more item(s)",
+                    color = MutedBrown,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            if (order.status == OrderStatus.READY) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFDDF1E0)
+                ) {
+                    Text(
+                        "Your order is ready! Show your order number at the counter and pay in cash.",
+                        modifier = Modifier.padding(12.dp),
+                        color = Color(0xFF397449),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            HorizontalDivider(color = LightPeach)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${order.items.sumOf { it.quantity }} item(s) · Tap for details",
+                    color = MutedBrown,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    php(order.totalCentavos),
+                    color = Orange,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+        }
+    }
+}
+
 
 // PREVIEW
 @Preview(
@@ -543,3 +555,5 @@ private fun OrdersScreenPreview() {
         }
     }
 }
+
+

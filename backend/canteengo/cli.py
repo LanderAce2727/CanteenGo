@@ -40,6 +40,10 @@ def main():
     sync_cmd = sub.add_parser("sync-students", help="Sync active students from external JSON directory API")
     sync_cmd.add_argument("--url", default=os.getenv("STUDENT_DIRECTORY_URL", "http://127.0.0"))
 
+    link_cmd = sub.add_parser("link-google", help="Link a staff/admin account to a Google email")
+    link_cmd.add_argument("--username", required=True)
+    link_cmd.add_argument("--email", required=True)
+
     args = parser.parse_args()
     path = app.state.db_path
     initialize(path)
@@ -90,6 +94,18 @@ def main():
     elif args.command == "sync-students":
         result = sync_student_directory_api(path, args.url)
         print(json.dumps(result, indent=2))
+
+    elif args.command == "link-google":
+        email = args.email.strip().lower()
+        if "@" not in email:
+            parser.error("Enter a valid email address")
+        with connect(path) as db:
+            changed = db.execute(
+                "UPDATE users SET google_email=?, google_sub=NULL WHERE username=? AND role IN ('staff','admin')",
+                 (email, args.username.strip())).rowcount
+        if changed != 1:
+            parser.error("No staff or admin account with that username")
+        print(f"Linked {args.username} to {email}. Sign in once from Admin Login with Google to finish.")
 
 
 if __name__ == "__main__":

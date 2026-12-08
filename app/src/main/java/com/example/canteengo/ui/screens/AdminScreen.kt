@@ -28,7 +28,10 @@ import com.example.canteengo.data.Order
 import com.example.canteengo.data.OrderStatus
 import com.example.canteengo.data.php
 import com.example.canteengo.ui.theme.CanteenGoTheme
-
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.ui.graphics.vector.ImageVector
 private val AdminPeach = Color(0xFFFFF0DC)
 private val AdminLightPeach = Color(0xFFFFE2C2)
 private val AdminOrange = Color(0xFFE87524)
@@ -49,6 +52,29 @@ fun AdminScreen(
 ) {
     var selectedTab by rememberSaveable {
         mutableStateOf("Dashboard")
+    }
+    // Other tabs are separate screens that carry their own bottom navigation.
+    if (selectedTab != "Dashboard") {
+        when (selectedTab) {
+            "Menu" -> if (isDemo) {
+                MenuManageScreen(onNavigate = { selectedTab = it })
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f)) {
+                        CloudInventoryScreen(
+                            foods = foods,
+                            onStock = onStock
+                        )
+                    }
+                    MenuManageBottomNavigation(onNavigate = { selectedTab = it })
+                }
+            }
+            "Orders" -> AdminOrdersScreen(onNavigate = { selectedTab = it })
+            "Staff" -> AdminStaffScreen(onNavigate = { selectedTab = it })
+            "Stalls" -> AdminStallsScreen(onNavigate = { selectedTab = it })
+            "Reports" -> AdminReportsScreen(onNavigate = { selectedTab = it })
+        }
+        return
     }
 
     val completedOrders = orders.count {
@@ -117,92 +143,62 @@ fun AdminScreen(
                 }
 
                 // OVERVIEW
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AdminSectionTitle("Overview")
-
-                    Text(
-                        "All time",
-                        color = AdminDarkOrange,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                val inProgress = orders.count {
+                    it.status == OrderStatus.PREPARING || it.status == OrderStatus.READY
                 }
+                val completionRate =
+                    if (orders.isEmpty()) 0f else completedOrders / orders.size.toFloat()
 
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        AdminStatCard(
-                            title = "Total Orders",
-                            value = orders.size.toString(),
-                            subtitle = "All orders",
-                            modifier = Modifier.weight(1f)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AdminStatTile(
+                            "Total orders", orders.size, Icons.Outlined.ReceiptLong,
+                            AdminOrange, Modifier.weight(1f)
                         )
-
-                        AdminStatCard(
-                            title = "Pending",
-                            value = pendingOrders.toString(),
-                            subtitle = "Awaiting prep",
-                            modifier = Modifier.weight(1f)
+                        AdminStatTile(
+                            "Pending", pendingOrders, Icons.Outlined.Schedule,
+                            Color(0xFFE89B36), Modifier.weight(1f)
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AdminStatTile(
+                            "In progress", inProgress, Icons.Outlined.Restaurant,
+                            Color(0xFF405A9C), Modifier.weight(1f)
+                        )
+                        AdminStatTile(
+                            "Completed", completedOrders, Icons.Outlined.CheckCircle,
+                            Color(0xFF548B58), Modifier.weight(1f)
                         )
                     }
 
+                    // RECENT ORDERS
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AdminStatCard(
-                            title = "Active Orders",
-                            value = activeOrders.toString(),
-                            subtitle = "In progress",
-                            modifier = Modifier.weight(1f)
-                        )
+                        AdminSectionTitle("Recent Orders")
 
-                        AdminStatCard(
-                            title = "Completed",
-                            value = completedOrders.toString(),
-                            subtitle = "Finished orders",
-                            modifier = Modifier.weight(1f)
+                        Text(
+                            "${orders.size} orders",
+                            color = AdminMutedBrown,
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
-                }
 
-                // RECENT ORDERS
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AdminSectionTitle("Recent Orders")
-
-                    Text(
-                        "${orders.size} orders",
-                        color = AdminMutedBrown,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                }
-
-                if (orders.isEmpty()) {
-                    AdminEmptyCard(
-                        "No orders yet. New customer orders will appear here."
-                    )
-                } else {
-                    orders
-                        .takeLast(3)
-                        .reversed()
-                        .forEach {
-                            AdminOrderCard(it)
-                        }
+                    if (orders.isEmpty()) {
+                        AdminEmptyCard(
+                            "No orders yet. New customer orders will appear here."
+                        )
+                    } else {
+                        orders
+                            .take(3)
+                            .forEach {
+                                AdminOrderCard(it)
+                            }
+                    }
                 }
             }
-
         }
 
         //  BOTTOM NAVIGATION
@@ -416,11 +412,12 @@ private fun AdminOrderCard(order: Order) {
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        "Order #${order.number}",
+                        "Order #${order.number.takeLast(6)}",
                         color = AdminBrown,
                         fontWeight = FontWeight.Bold
                     )
@@ -438,13 +435,12 @@ private fun AdminOrderCard(order: Order) {
                 ) {
                     Text(
                         order.status.label,
-                        modifier = Modifier.padding(
-                            horizontal = 10.dp,
-                            vertical = 6.dp
-                        ),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         color = statusColor,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -474,6 +470,67 @@ private fun AdminOrderCard(order: Order) {
                     php(order.totalCentavos),
                     color = AdminDarkOrange,
                     fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+@Composable
+private fun AdminStat(label: String, value: Int, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            value.toString(),
+            color = AdminDarkOrange,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            label,
+            color = AdminMutedBrown,
+            style = MaterialTheme.typography.labelMedium
+        )
+    }
+}
+@Composable
+private fun AdminStatTile(
+    label: String,
+    value: Int,
+    icon: ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = AdminCream)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .background(accent.copy(alpha = 0.15f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = accent)
+            }
+            Column {
+                Text(
+                    value.toString(),
+                    color = AdminBrown,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    label,
+                    color = AdminMutedBrown,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1
                 )
             }
         }

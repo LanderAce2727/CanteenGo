@@ -120,38 +120,27 @@ fun AdminReportsScreen(
             }
 
             // PERIOD FILTER
-            Column(
-                verticalArrangement = Arrangement.spacedBy(9.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    "Report Period",
-                    color = ReportsBrown,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                Row(
-                    modifier = Modifier.horizontalScroll(
-                        rememberScrollState()
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf("Daily", "Weekly", "Monthly").forEach { period ->
-                        FilterChip(
-                            selected = selectedPeriod == period,
-                            onClick = {
-                                selectedPeriod = period
-                            },
-                            label = {
-                                Text(period)
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = ReportsLightPeach,
-                                selectedLabelColor = ReportsDarkOrange,
-                                selectedLeadingIconColor = ReportsDarkOrange
+                listOf("Daily", "Weekly", "Monthly").forEach { period ->
+                    FilterChip(
+                        selected = selectedPeriod == period,
+                        onClick = { selectedPeriod = period },
+                        modifier = Modifier.weight(1f),
+                        label = {
+                            Text(
+                                period,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = ReportsLightPeach,
+                            selectedLabelColor = ReportsDarkOrange
                         )
-                    }
+                    )
                 }
             }
 
