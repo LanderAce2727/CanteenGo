@@ -44,7 +44,8 @@ data class Order(
     val number: String,
     val customer: String,
     val items: List<CartItem>,
-    val status: OrderStatus = OrderStatus.PLACED
+    val status: OrderStatus = OrderStatus.PLACED,
+    val createdAt: Long? = null
 ) {
     val totalCentavos: Int get() = items.sumOf { it.totalCentavos }
 }

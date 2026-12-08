@@ -128,24 +128,6 @@ fun MenuScreen(
                     )
                 )
 
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onOrdersClick,
-                    icon = {
-                        Icon(
-                            Icons.Outlined.ReceiptLong,
-                            contentDescription = "Orders"
-                        )
-                    },
-                    label = { Text("Orders") },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MenuOrange,
-                        selectedTextColor = MenuOrange,
-                        indicatorColor = MenuLightPeach,
-                        unselectedIconColor = MenuMutedBrown,
-                        unselectedTextColor = MenuMutedBrown
-                    )
-                )
             }
         }
     ) { innerPadding ->

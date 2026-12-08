@@ -38,6 +38,21 @@ CREATE TABLE IF NOT EXISTS audit (
     id INTEGER PRIMARY KEY, actor INTEGER NOT NULL REFERENCES users(id),
     action TEXT NOT NULL, target TEXT NOT NULL, created_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS import_logs (
+    id INTEGER PRIMARY KEY, manifest_id TEXT NOT NULL, source_file TEXT NOT NULL,
+    source_type TEXT NOT NULL, status TEXT NOT NULL, accepted_count INTEGER NOT NULL,
+    rejected_count INTEGER NOT NULL, created_at INTEGER NOT NULL, archive_path TEXT
+);
+CREATE TABLE IF NOT EXISTS rejection_logs (
+    id INTEGER PRIMARY KEY, manifest_id TEXT NOT NULL, source_file TEXT NOT NULL,
+    row_number INTEGER NOT NULL, raw_record TEXT NOT NULL, reason TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS used_manifests (
+    manifest_id TEXT PRIMARY KEY, file_hash TEXT NOT NULL, processed_at INTEGER NOT NULL
+);
+
 """
 
 def database_target(explicit=None):
@@ -137,6 +152,16 @@ def initialize(path):
         else:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
+        if postgres:
+            db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT")
+            db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_email TEXT")
+        else:
+            columns = {r["name"] for r in db.execute("PRAGMA table_info(users)").fetchall()}
+            if "google_sub" not in columns:
+                db.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
+            if "google_email" not in columns:
+                db.execute("ALTER TABLE users ADD COLUMN google_email TEXT")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub)")
         if not db.execute("SELECT 1 FROM foods LIMIT 1").fetchone():
             menu = json.loads((Path(__file__).parent / "sample_menu.json").read_text(encoding="utf-8"))
             db.executemany(

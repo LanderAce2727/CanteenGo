@@ -1,6 +1,6 @@
 # Technical integration and pickup setup
 
-Development branch: feature/secure-imports-pickup-pin. Existing Render API, Neon database, production data and environment variables have not been changed. No commit, push, merge or deployment was performed. This guide concerns technical operation only.
+Integration branch: feature/secure-imports-pickup-pin. On 2026-12-08 the user authorized local integration with the API/UI changes merged into origin/main at bd02a3b. The earlier feature work was saved as local commit 41173e4. See SESSION_STATUS.md for final merge/verification state. Existing Render API, Neon data and private environment values remain untouched; no push or deployment is authorized.
 
 ## What changed
 
@@ -13,6 +13,28 @@ Development branch: feature/secure-imports-pickup-pin. Existing Render API, Neon
 - Staff/admin must submit a valid PIN and cash_confirmed=true to collect. Status, payment, redemption and audit updates commit together. The ordinary status endpoint cannot complete an order when technical features are enabled.
 - PINs stay in Android memory, clear on logout, and can be regenerated after process death. They are excluded from orders, reports and staff listings. Existing colors/navigation/layouts are preserved.
 - QR scanning/generation is not implemented; the source/dependency scan found no QR library or QR-only camera permission. PIN substitution still requires instructor confirmation.
+
+## Classmate API/UI integration — 2026-12-08
+
+The Google sign-in and new UI layouts are retained. Both password and Google sessions use the same role/capability setup, so secure pickup remains available through either sign-in path. Admin Orders and Reports now receive actual server orders instead of demo records in online mode; export and integration callbacks remain connected. Staff/stall management screens are explicitly marked as local-only previews. Cash pickup is the supported checkout flow; the GCash/QR placeholder was removed and drop-off is unavailable.
+
+The incoming legacy integration.py/CLI is retained alongside the signed-bundle pipeline:
+- Legacy csv_inventory uses item_code,restock_qty. Stock increments are capped at 10000.
+- Legacy xml_catalog normalizes IDs to lowercase and may add new foods, but refuses existing IDs to protect prices/stock.
+- Legacy manifests require a private CANTEENGO_HMAC_SECRET of at least 32 bytes, a current timestamp (five-minute tolerance), exact digest/signature, and a safe basename. There is no built-in signing key.
+- The same manifest ID or payload digest cannot be processed twice. XML DTD/entities, oversized files, path traversal and symlink source files are rejected.
+- Directory synchronization accepts only active students, never grants staff/admin roles and never sets a shared/default password. Newly provisioned accounts need a separate credential setup before password login; existing credentials are preserved. Rejected raw student data is not logged.
+- Use only one import format/pipeline for each delivery/event. Legacy CSV lacks delivery IDs and is not a substitute for the delivery_id-based canonical supplier format.
+- Legacy run-import, sync-students and daily-summary require --database explicitly. sign-file does not initialize or connect to the configured database.
+
+Example isolated legacy commands from backend (configure the secret privately first):
+
+```powershell
+.\.venv\Scripts\python.exe -m canteengo.cli run-import --database runtime/development.sqlite3 --drop-dir runtime/legacy-inbox
+.\.venv\Scripts\python.exe -m canteengo.cli daily-summary --database runtime/development.sqlite3
+```
+
+Google configuration must use the same WEB client ID in Android ServerConfig and GOOGLE_WEB_CLIENT_ID on the backend. Privileged Google identities must be explicitly linked by the administrator; authoritative Gmail/Workspace email is required for initial email-based linking. Claims are checked for audience, issuer, expiry, verified email and subject, and portal roles are enforced on the server. The classmate's tokeninfo adapter is retained; Google recommends its authentication library for production verification, so that remains a production hardening item alongside real account-picker/SHA configuration checks. See [Google token verification guidance](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). No live Google account or production database was used during this merge.
 
 ## Safe local setup (PowerShell)
 
@@ -138,7 +160,7 @@ The internal GET /api/menu, existing auth/contracts, Nager.Date endpoint and ord
 - Supporting changes: .gitignore, backend/.env.example and current technical status/deployment/session notes.
 
 Suggested eventual commit message: feat: add signed independent imports and secure pickup PINs.
-No commit has been made.
+Original feature work was saved as local commit 41173e4 for the authorized integration. See SESSION_STATUS.md for current merge state; no push or deployment has been performed.
 
 ## Actual verification
 

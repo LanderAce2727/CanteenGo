@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 fun CanteenGoApp(model: CanteenViewModel) {
     var route by rememberSaveable { mutableStateOf(WELCOME.name) }
     var connecting by rememberSaveable { mutableStateOf(false) }
+    var googleConnecting by remember { mutableStateOf(false) }
     var loginPortalName by rememberSaveable { mutableStateOf(LoginPortal.CUSTOMER.name) }
     val loginPortal = LoginPortal.valueOf(loginPortalName)
     var hadServerSession by rememberSaveable { mutableStateOf(false) }
@@ -29,6 +30,7 @@ fun CanteenGoApp(model: CanteenViewModel) {
     val destination = AppDestination.valueOf(route)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val studentTabs = listOf(HOME, MENU, CART, ORDERS)
     fun accountHome(): String = when (model.role) {
         "admin" -> ADMIN.name
@@ -99,19 +101,41 @@ fun CanteenGoApp(model: CanteenViewModel) {
                 color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    if (model.isOnline) "Signed in as ${model.username} · ${model.role} · Refresh for updates"
+                    if (model.isOnline) "Signed in as ${model.displayName.ifBlank { model.username }} · ${model.role} · Refresh for updates"
                     else "Local demo · Orders are not sent to the canteen",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp)
                 )
             }
             Box(Modifier.widthIn(max = 1100.dp).weight(1f).fillMaxWidth()) {
-                if (connecting) ServerSignInScreen(model.busy, onConnect = { name, password, register ->
+                if (connecting) ServerSignInScreen(model.busy || googleConnecting, onConnect = { name, password, register ->
                     model.connect(ServerConfig.BASE_URL, name, password, register, portal = loginPortal) {
                         selectedOrder = null
                         connecting = false
                         route = accountHome()
                     }
-                }, onBack = { connecting = false }, portal = loginPortal)
+                }, onBack = { connecting = false }, portal = loginPortal, onGoogle = {
+                    if (!googleConnecting && !model.busy) scope.launch {
+                        googleConnecting = true
+                        try {
+                            val token = com.example.canteengo.data.requestGoogleIdToken(context)
+                            model.connectWithGoogle(token, loginPortal) {
+                                selectedOrder = null
+                                connecting = false
+                                route = accountHome()
+                            }
+                        } catch (_: androidx.credentials.exceptions.GetCredentialCancellationException) {
+                            // User closed the account picker.
+                        } catch (_: androidx.credentials.exceptions.GetCredentialException) {
+                            snackbar.showSnackbar("Google sign-in failed. Check your connection and Google account, then try again.")
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            snackbar.showSnackbar("Could not complete Google sign-in. Please try again.")
+                        } finally {
+                            googleConnecting = false
+                        }
+                    }
+                })
                 else when (destination) {
                     WELCOME -> WelcomeScreen(
                         onStudent = {
@@ -121,11 +145,10 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         onStaff = {
                             loginPortalName = LoginPortal.ADMIN.name
                             if (model.isOnline) route = accountHome() else connecting = true
-                        },
-                        onConnect = { route = if (model.isOnline) accountHome() else HOME.name }
+                        }
                     )
                     HOME -> HomeScreen(
-                        studentName = if (model.isOnline) model.username else "Student",
+                        studentName = if (model.isOnline) model.displayName.substringBefore(' ').ifBlank { model.username } else "Student",
                         foods = model.foods,
                         onCategory = { category = it; route = MENU.name },
                         onMenuClick = { route = MENU.name },

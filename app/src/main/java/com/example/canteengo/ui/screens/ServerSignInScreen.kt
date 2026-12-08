@@ -13,20 +13,24 @@ fun ServerSignInScreen(
     busy: Boolean,
     onConnect: (String, String, Boolean) -> Unit,
     onBack: () -> Unit,
-    portal: LoginPortal = LoginPortal.CUSTOMER
+    portal: LoginPortal = LoginPortal.CUSTOMER,
+    onGoogle: () -> Unit = {}
 ) {
     var registering by rememberSaveable { mutableStateOf(false) }
     if (registering && portal == LoginPortal.CUSTOMER) {
         SignUpScreen(
             onSignUp = { username, password -> onConnect(username, password, true) },
             onLogin = { if (!busy) registering = false },
-            busy = busy
+            busy = busy,
+            onGoogle = onGoogle,
+            onBack = onBack
         )
     } else {
         LoginScreen(
             onLogin = { username, password -> onConnect(username, password, false) },
             onGuest = onBack,
             onSignUp = { if (!busy && portal == LoginPortal.CUSTOMER) registering = true },
+            onGoogle = onGoogle,
             busy = busy,
             portal = portal
         )

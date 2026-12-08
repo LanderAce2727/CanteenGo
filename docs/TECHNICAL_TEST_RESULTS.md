@@ -1,4 +1,38 @@
-# Technical verification — 2026-12-07
+# Technical verification — 2026-12-08 integration
+
+Source histories: feature checkpoint 41173e4 plus origin/main bd02a3b.
+All database tests use synthetic, isolated SQLite targets; no production writes.
+
+| Current check | Actual result |
+| --- | --- |
+| backend/.venv/Scripts/python.exe -m pytest tests -q (from backend) | 142 passed, 39 skipped, one existing warning, 228.32s |
+| Android Studio Gradle :app:assembleDebug :app:testDebugUnitTest --console=plain | Build finished successfully; 5 passed, 0 skipped, 0 failed |
+
+The 39 skipped cases require TEST_DATABASE_URL for a dedicated PostgreSQL test DB.
+No Neon test credential was provided; production was not used as a fallback.
+Initial Android merge compilation found an out-of-scope staff callback; corrected
+before the final passing build. One earlier backend command timed out at the IDE
+tool layer with no retained session; the successful retry above is the evidence.
+
+New test_merge_security.py contributes 18 cases covering: required private HMAC
+key; old/future manifest rejection; digest replay under a different ID; immutable
+existing catalog prices/stock; stock limit; XML entities; drop-folder traversal;
+directory privilege rejection/privacy; invalid Google audience/issuer/expiry/
+verification/subject; non-object claims; server portal enforcement; authoritative
+admin email linking; and staff-only sold-out inventory visibility.
+
+The classmate's four integration tests pass with explicit synthetic signing keys.
+Both Google API tests pass; the admin test was previously nested inside another
+function and is now correctly collected at module scope. Existing PIN, payment,
+import, archive, scheduler, concurrency and regression cases are included above.
+
+Google network responses are mocked. Actual account-picker, OAuth SHA/client-ID,
+production JWT-verifier choice, PostgreSQL paths and phone behavior remain unverified.
+Admin Staff/Stalls screens are explicitly local-only previews; no backend CRUD or
+human-evaluation completion is claimed. No push, deployment or production migration
+was performed.
+
+## Historical verification — 2026-12-07
 
 Branch: feature/secure-imports-pickup-pin. Tests use synthetic records and explicit temporary SQLite files. No production database connection/write was used by test clients. TEST_DATABASE_URL was absent, so PostgreSQL cases skipped. No deployment was performed.
 

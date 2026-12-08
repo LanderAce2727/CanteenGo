@@ -272,3 +272,32 @@ def test_holiday_upstream_error_is_explicit(system, monkeypatch):
     monkeypatch.setattr(httpx.Client, "get", fail)
     response = system[0].request("GET", "/api/operating-days?start=2026-11-28", headers=system[2]["alice"])
     assert response.status_code == 503
+
+def test_google_login_creates_student(system, monkeypatch):
+    import httpx
+    monkeypatch.setenv("GOOGLE_WEB_CLIENT_ID", "web-id")
+    def fake_get(_client, url, params=None):
+        return httpx.Response(200, request=httpx.Request("GET", url), json={
+            "aud": "web-id", "iss": "https://accounts.google.com",
+            "email_verified": "true", "sub": "1234567890123456789", "exp": int(time.time()) + 3600})
+    monkeypatch.setattr(httpx.Client, "get", fake_get)
+    r = system[0].post("/api/auth/google", json={"id_token": "x" * 30})
+    assert r.status_code == 200 and r.json()["role"] == "student"
+    r2 = system[0].post("/api/auth/google", json={"id_token": "x" * 30})
+    assert r2.json()["username"] == r.json()["username"]
+
+def test_google_admin_portal_needs_linked_account(system, monkeypatch):
+    import httpx
+    monkeypatch.setenv("GOOGLE_WEB_CLIENT_ID", "web-id")
+    def fake_get(_client, url, params=None):
+        return httpx.Response(200, request=httpx.Request("GET", url), json={
+            "aud": "web-id", "iss": "https://accounts.google.com", "email_verified": "true",
+            "sub": "999", "email": "Boss@Example.com", "hd": "example.com", "exp": int(time.time()) + 3600})
+    monkeypatch.setattr(httpx.Client, "get", fake_get)
+    client, path, _ = system
+    body = {"id_token": "x" * 30, "portal": "admin"}
+    assert client.post("/api/auth/google", json=body).status_code == 403
+    with connect(path) as db:
+        db.execute("UPDATE users SET google_email=? WHERE username='manager'", ("boss@example.com",))
+    r = client.post("/api/auth/google", json=body)
+    assert r.status_code == 200 and r.json()["role"] == "admin"

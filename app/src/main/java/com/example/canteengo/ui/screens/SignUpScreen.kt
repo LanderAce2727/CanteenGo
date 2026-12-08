@@ -1,6 +1,7 @@
 
 package com.example.canteengo.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,6 +20,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.canteengo.ui.theme.CanteenGoTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.ui.res.painterResource
+import com.example.canteengo.R
+import com.example.canteengo.ui.components.GoogleGLogo
 
 // CanteenGo Peach Café palette
 private val PeachBackground = Color(0xFFFFF0DC)
@@ -33,7 +39,9 @@ private val LightPeach = Color(0xFFFFE2C2)
 fun SignUpScreen(
     onSignUp: (String, String) -> Unit,
     onLogin: () -> Unit,
-    busy: Boolean = false
+    busy: Boolean = false,
+    onGoogle: () -> Unit = {},
+    onBack: () -> Unit = {}
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -47,12 +55,41 @@ fun SignUpScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(PeachBackground)
-            .verticalScroll(rememberScrollState()).imePadding()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(horizontal = 25.dp),
         horizontalAlignment = Alignment.CenterHorizontally
+
+
     ) {
 
-        Spacer(modifier = Modifier.height(80.dp))
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(onClick = onBack, enabled = !busy) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = null,
+                    tint = DarkOrange,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("Go back", color = DarkOrange, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(modifier = Modifier.height(25.dp))
+
+        // LOGO
+        Image(
+            painter = painterResource(id = R.drawable.canteengo_logo),
+            contentDescription = "CanteenGo Logo",
+            modifier = Modifier.size(150.dp)
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         // HEADER
         Text(
@@ -218,9 +255,13 @@ fun SignUpScreen(
                     enabled = !busy,
                     onClick = {
                         when {
-                            !username.trim().matches(Regex("[a-z0-9][a-z0-9_.-]{2,39}")) -> {
-                                errorMessage = "Use 3–40 lowercase letters, numbers, dots, underscores or hyphens."
+                            !username.trim().matches(
+                                Regex("[a-z0-9][a-z0-9_.-]{2,39}")
+                            ) -> {
+                                errorMessage =
+                                    "Use 3–40 lowercase letters, numbers, dots, underscores or hyphens."
                             }
+
                             password != confirmPassword -> {
                                 errorMessage =
                                     "Passwords do not match."
@@ -254,6 +295,36 @@ fun SignUpScreen(
                         color = Color.White
                     )
                 }
+
+                // GOOGLE BUTTON - ADDED
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedButton(
+                    onClick = onGoogle,
+                    enabled = !busy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = WhiteCream,
+                        contentColor = BrownText
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        LightPeach
+                    )
+                ) {
+                    GoogleGLogo()
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Text(
+                        text = "Sign up with Google",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
 
@@ -281,7 +352,7 @@ fun SignUpScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(30.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Text(
             text = "Davao del Norte State College",
@@ -290,7 +361,7 @@ fun SignUpScreen(
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(25.dp))
+        Spacer(modifier = Modifier.height(15.dp))
     }
 }
 

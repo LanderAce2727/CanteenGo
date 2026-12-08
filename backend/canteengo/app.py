@@ -19,7 +19,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
 
 from .database import connect, initialize, database_target, begin_order_write, begin_login_write, INTEGRITY_ERRORS
-from .schemas import Credentials, RegistrationCredentials, NewOrder, StatusChange, StockChange
+from .schemas import Credentials, RegistrationCredentials, NewOrder, StatusChange, StockChange, GoogleLogin
 from .security import password_hash, password_matches, token_hash
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
@@ -142,6 +142,64 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
             db.execute("DELETE FROM login_attempts WHERE username=?", (body.username,))
         return {"access_token": raw_token, "token_type": "bearer", "expires_in": SESSION_SECONDS,
                 "username": row["username"], "role": row["role"]}
+
+    @api.post("/api/auth/google")
+    def google_login(body: GoogleLogin):
+        client_id = os.getenv("GOOGLE_WEB_CLIENT_ID")
+        if not client_id:
+            raise HTTPException(503, "Google sign-in is not configured")
+        try:
+            with httpx.Client(timeout=8, follow_redirects=False) as client:
+                response = client.get("https://oauth2.googleapis.com/tokeninfo",
+                                      params={"id_token": body.id_token})
+            response.raise_for_status()
+            claims = response.json()
+        except (httpx.HTTPError, ValueError):
+            raise HTTPException(401, "Google sign-in failed")
+        now = int(time.time())
+        if not isinstance(claims, dict):
+            raise HTTPException(401, "Google sign-in failed")
+        subject = claims.get("sub")
+        expiration = str(claims.get("exp", ""))
+        if (claims.get("aud") != client_id
+                or claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com")
+                or str(claims.get("email_verified")).lower() != "true"
+                or not isinstance(subject, str) or not 1 <= len(subject) <= 255
+                or not expiration.isdecimal() or int(expiration) <= now):
+            raise HTTPException(401, "Google sign-in failed")
+        email = claims.get("email", "")
+        email = email.strip().lower() if isinstance(email, str) else ""
+        with connect(path) as db:
+            # Serialize first-time identity linking and creation alongside other writes.
+            begin_order_write(db)
+            row = db.execute("SELECT * FROM users WHERE google_sub=?", (subject,)).fetchone()
+            if row is None and body.portal == "admin":
+                domain = claims.get("hd")
+                authoritative = email.endswith("@gmail.com") or (
+                    isinstance(domain, str) and bool(domain) and email.endswith("@" + domain.lower()))
+                if not authoritative:
+                    raise HTTPException(403, "Use a linked Gmail or Google Workspace account for Admin Login")
+                candidates = db.execute(
+                    "SELECT * FROM users WHERE google_email=? AND google_sub IS NULL "
+                    "AND role IN ('staff','admin')", (email,)).fetchall()
+                if len(candidates) != 1:
+                    raise HTTPException(403, "This Google account is not uniquely linked to a staff or admin account")
+                row = candidates[0]
+                db.execute("UPDATE users SET google_sub=? WHERE id=?", (subject, row["id"]))
+            elif row is None:
+                db.execute("INSERT INTO users(username,password_hash,role,google_sub) VALUES (?,?,'student',?)",
+                           ("google." + uuid.uuid4().hex, password_hash(secrets.token_urlsafe(32)), subject))
+                row = db.execute("SELECT * FROM users WHERE google_sub=?", (subject,)).fetchone()
+            if (body.portal == "admin") != (row["role"] in ("staff", "admin")):
+                raise HTTPException(403, "Use the correct login portal for this account")
+            raw_token = secrets.token_urlsafe(32)
+            db.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
+            db.execute("INSERT INTO sessions VALUES (?,?,?)",
+                       (token_hash(raw_token), row["id"], now + SESSION_SECONDS))
+        name = claims.get("name", "")
+        return {"access_token": raw_token, "token_type": "bearer", "expires_in": SESSION_SECONDS,
+                "username": row["username"], "role": row["role"],
+                "display_name": name.strip()[:60] if isinstance(name, str) else ""}
 
     @api.post("/api/auth/logout", status_code=204)
     def logout(user=Depends(current_user), credentials=Depends(BEARER)):

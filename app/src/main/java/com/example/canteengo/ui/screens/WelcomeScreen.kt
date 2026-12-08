@@ -34,7 +34,6 @@ private val WhiteCream = Color(0xFFFFFAF4)
 fun WelcomeScreen(
     onStudent: () -> Unit,
     onStaff: () -> Unit,
-    onConnect: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -153,31 +152,6 @@ fun WelcomeScreen(
 
         Spacer(modifier = Modifier.height(13.dp))
 
-        // CONNECT TO SERVER
-        OutlinedButton(
-            onClick = onConnect,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(17.dp),
-            border = androidx.compose.foundation.BorderStroke(
-                1.5.dp,
-                Orange
-            ),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = WhiteCream,
-                contentColor = DarkOrange
-            )
-        ) {
-            Text(
-                text = "Explore local demo",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
         // STAFF / ADMIN
         TextButton(
             onClick = onStaff
@@ -229,7 +203,6 @@ private fun WelcomeScreenPreview() {
         WelcomeScreen(
             onStudent = {},
             onStaff = {},
-            onConnect = {}
         )
     }
 }

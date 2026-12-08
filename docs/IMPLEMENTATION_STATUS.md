@@ -1,4 +1,4 @@
-# CanteenGo technical implementation status — 2026-12-07
+# CanteenGo technical implementation status — 2026-12-08
 
 Branch: feature/secure-imports-pickup-pin, from clean main at 86de496. Existing Render API and Neon PostgreSQL are reported online with prior deployment screenshots. No new live verification, production write or deployment was performed. Existing frontend designs are preserved.
 
@@ -25,6 +25,21 @@ Original briefing/rating PDFs and Word documents were not found locally. IDs ret
 | R17 | Expanded automated checks; environment verification partial | Isolated security/integration/concurrency tests and Android build/unit tasks; PostgreSQL features and phone runtime pending |
 | R18 | Outside current technical scope | No surveys, scores or human evaluation created |
 
+## Current integration — 2026-12-08
+
+User authorized local integration of feature/secure-imports-pickup-pin with classmate
+API/UI changes in origin/main bd02a3b. Feature work saved as 41173e4, with local main
+as merge target. Google login/new layouts retained; PIN, inventory, live order/report
+callbacks restored. Both import contracts retained and legacy security gaps fixed.
+
+Combined backend results: 142 passed, 39 PostgreSQL cases skipped, one existing
+warning (228.32s). Android debug build and 5 unit tests passed. New merge regressions
+are in test_merge_security.py; detailed evidence in TECHNICAL_TEST_RESULTS.md.
+Google tokeninfo production verification review, live OAuth/phone, separate PostgreSQL,
+provider/worker scheduling/deployment and approved technical activation remain pending.
+Staff/Stall management pages are local-only design previews, not live CRUD.
+No push, production write, account change or deployment was performed.
+
 ## Current checklist and technical change log
 
 ### 2026-12-07 — Independent imports and secure pickup
@@ -38,7 +53,8 @@ Original briefing/rating PDFs and Word documents were not found locally. IDs ret
 - [x] Add more than 20 meaningful software cases; no fabricated results.
 - [x] Record final checks: 115 backend passes/37 PostgreSQL skips, 3 additional cases passed, debug build and 5 Android unit tests passed.
 - [ ] Dedicated PostgreSQL and phone verification.
-- [ ] Explicit permission for any commit/publication/migration/deployment.
+- [x] Local commit/merge explicitly requested on 2026-12-08.
+- [ ] Publication/push, production migration and deployment remain unauthorized.
 
 Migration 001 adds tables only and is never applied automatically to the deployed database. Technical features default OFF. Partner catalog remains separate from internal menu/prices/inventory; signed delivery/counter-sale transactions apply stock deltas only in explicitly selected targets, currently isolated tests.
 
