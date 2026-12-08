@@ -33,8 +33,22 @@ private val StaffLightPeach = Color(0xFFFFE2C2)
 @Composable
 fun StaffDashboardScreen(
     orders: List<Order>,
-    onAdvance: (String) -> Unit
+    onAdvance: (String) -> Unit,
+    securePickupEnabled: Boolean = false,
+    onCollect: (String, String, Boolean) -> Unit = { _, _, _ -> }
 ) {
+    var collecting by remember { mutableStateOf<Order?>(null) }
+    collecting?.let { order ->
+        PickupCollectionDialog(order, onDismiss = { collecting = null }, onConfirm = { pin, cash ->
+            onCollect(order.number, pin, cash)
+            collecting = null
+        })
+    }
+    val advance: (String) -> Unit = { number ->
+        val order = orders.find { it.number == number }
+        if (securePickupEnabled && order?.status == OrderStatus.READY) collecting = order
+        else onAdvance(number)
+    }
     var showHistory by rememberSaveable {
         mutableStateOf(false)
     }
@@ -275,7 +289,7 @@ fun StaffDashboardScreen(
 
             StaffOrderCard(
                 order = order,
-                onAdvance = onAdvance
+                onAdvance = advance
             )
         }
 
@@ -352,7 +366,7 @@ private fun StaffOrderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
                         "ORDER #${order.number}",
                         style = MaterialTheme.typography.titleMedium,

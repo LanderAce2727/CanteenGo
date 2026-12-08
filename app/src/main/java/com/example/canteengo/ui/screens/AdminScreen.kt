@@ -44,7 +44,11 @@ fun AdminScreen(
     onStock: (String, Int) -> Unit,
     onStaff: () -> Unit,
     foods: List<com.example.canteengo.data.FoodItem> = DemoMenu.foods,
-    isDemo: Boolean = true
+    isDemo: Boolean = true,
+    integrationsEnabled: Boolean = false,
+    integrationOutput: String = "",
+    onIntegration: (String) -> Unit = {},
+    onDailyReport: (String, String) -> Unit = { _, _ -> }
 ) {
     var selectedTab by rememberSaveable {
         mutableStateOf("Dashboard")
@@ -323,6 +327,10 @@ fun AdminScreen(
                                     }
                                 }
                             }
+                        }
+
+                        if (integrationsEnabled) {
+                            IntegrationPanel(integrationOutput, onIntegration, onDailyReport)
                         }
 
                         AdminSectionTitle("Order Summary")

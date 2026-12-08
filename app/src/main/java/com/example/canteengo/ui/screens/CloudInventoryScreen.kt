@@ -58,11 +58,11 @@ fun CloudInventoryScreen(
                 }
             }
         }
-        item { Text("Available menu", style = MaterialTheme.typography.titleLarge) }
+        item { Text("Menu inventory", style = MaterialTheme.typography.titleLarge) }
         if (foods.isEmpty()) item { Text("No food is currently available. Enter a food ID above to restock it.") }
         items(foods, key = { it.id }) { food ->
             OutlinedCard(
-                onClick = { foodId = food.id; servings = "" },
+                onClick = { foodId = food.id; servings = food.stock?.toString().orEmpty() },
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.outlinedCardColors(containerColor = cream)
             ) {
@@ -70,6 +70,7 @@ fun CloudInventoryScreen(
                     Text("${food.emoji} ${food.name}", style = MaterialTheme.typography.titleMedium)
                     Text("${food.category} • ${php(food.priceCentavos)}")
                     Text("ID: ${food.id}")
+                    food.stock?.let { Text("Available servings: $it") }
                     Text("Select to update servings")
                 }
             }

@@ -1,4 +1,33 @@
-# CanteenGo session handoff — 2026-11-28
+# CanteenGo session handoff — updated 2026-12-07
+
+## Current technical development branch
+
+Branch: feature/secure-imports-pickup-pin, created from clean main at 86de496.
+The latest user request requires a branch and prohibits commit, push, merge or
+deployment without permission. Earlier main-only notes are historical.
+
+Implemented locally: independent menu_provider API/JSON; synthetic CSV/XML;
+signed imports; catalog staging without menu/price overwrite; transactional stock
+deltas; replay controls; rejection/history/archive; scheduled jobs and summaries;
+secure pickup PIN/cash confirmation; explicit additive migration; Android controls
+preserving existing designs. More than 20 meaningful software cases were added.
+
+Render configuration, Neon data and private .env remain untouched. Features default
+OFF until migration and explicit activation. Original instructor documents were
+unavailable; QR-to-PIN substitution is pending instructor confirmation. No QR
+scanning or human evaluation work was implemented.
+
+Verification: 115 backend tests passed, 37 PostgreSQL cases skipped; 3 additional
+worker/source tests passed. Final debug build succeeded; 5 Android unit tests passed.
+Pickup previews rendered. Read TECHNICAL_TEST_RESULTS.md for coverage and limits.
+
+Read TECHNICAL_SETUP.md and IMPLEMENTATION_STATUS.md for commands, files, results
+and staging/phone/rollout blockers. No commit or publication has been performed.
+Preserve the existing account notes and private configuration.
+
+The notes below are historical.
+
+# Previous handoff — 2026-11-28
 
 ## Latest customer/admin login update
 

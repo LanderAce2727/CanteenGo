@@ -36,13 +36,17 @@ def order_json(row):
     }
 
 
-def create_app(db_path=None):
+def create_app(db_path=None, *, technical_features=None, import_keys=None):
+    enabled = (os.getenv("CANTEENGO_TECHNICAL_FEATURES") == "1") if technical_features is None else technical_features
     path = database_target(db_path)
     dummy_hash = password_hash(secrets.token_urlsafe(32))
 
     @asynccontextmanager
     async def lifespan(_app):
         initialize(path)
+        if enabled:
+            from .migrations import require_schema
+            require_schema(path)
         yield
 
     api = FastAPI(title="CanteenGo API", version="0.1.0", lifespan=lifespan)
@@ -50,9 +54,19 @@ def create_app(db_path=None):
 
     @api.middleware("http")
     async def query_allowlist(request: Request, call_next):
+        # Bound the actual stream, including chunked uploads with no Content-Length.
+        limit = 1500000 if request.url.path == "/api/imports" else 65536
+        if request.method in ("POST", "PUT", "PATCH"):
+            body = bytearray()
+            async for chunk in request.stream():
+                body.extend(chunk)
+                if len(body) > limit:
+                    return JSONResponse(status_code=413, content={"detail": "Request body too large"})
+            request._body = bytes(body)
         allowed = {
             "/api/reports/orders": {"format"},
             "/api/operating-days": {"start", "count"},
+            "/api/reports/daily": {"day", "format"},
         }.get(request.url.path, set())
         keys = list(request.query_params.keys())
         if request.url.path.startswith("/api/") and (
@@ -91,7 +105,7 @@ def create_app(db_path=None):
     def health():
         with connect(path) as db:
             db.execute("SELECT 1")
-        return {"status": "ok", "service": "CanteenGo"}
+        return {"status": "ok", "service": "CanteenGo", "secure_pickup": bool(enabled)}
 
     @api.post("/api/auth/register", status_code=201)
     def register(body: RegistrationCredentials):
@@ -143,7 +157,7 @@ def create_app(db_path=None):
     def menu(user=Depends(current_user)):
         with connect(path) as db:
             rows = db.execute("SELECT * FROM foods ORDER BY id").fetchall()
-        return [dict(row) for row in rows if row["stock"] > 0]
+        return [dict(row) for row in rows if user["role"] in ("admin", "staff") or row["stock"] > 0]
 
     @api.post("/api/orders", status_code=201)
     def place_order(body: NewOrder, user=Depends(current_user)):
@@ -195,6 +209,8 @@ def create_app(db_path=None):
 
     @api.patch("/api/orders/{number}/status")
     def advance(number: str, body: StatusChange, user=Depends(staff)):
+        if enabled and body.status == "COMPLETED":
+            raise HTTPException(409, "Verify the pickup PIN and confirm cash through the collection endpoint")
         with connect(path) as db:
             begin_order_write(db)
             row = db.execute("SELECT * FROM orders WHERE number=?", (number,)).fetchone()
@@ -274,6 +290,29 @@ def create_app(db_path=None):
                     return {"operating_days": result, "source": "Nager.Date"}
             day += timedelta(days=1)
         raise HTTPException(503, "Could not determine operating days")
+
+    if enabled:
+        from .pickup import install_pickup
+        from .imports import install_imports, configured_keys
+        from .automation import daily_summary, summary_bytes
+        install_pickup(api, path, current_user, staff, order_json)
+        install_imports(api, path, admin, configured_keys() if import_keys is None else import_keys)
+
+        @api.get("/api/reports/daily")
+        def daily(day: date, format: Literal["json", "csv", "xml"] = "json", user=Depends(admin)):
+            media = {"json": "application/json", "csv": "text/csv", "xml": "application/xml"}
+            return Response(summary_bytes(daily_summary(path, day), format), media_type=media[format],
+                            headers={"Content-Disposition": f'attachment; filename="daily-{day}.{format}"'})
+
+        @api.get("/api/automation/events")
+        def job_events(user=Depends(admin)):
+            with connect(path) as db:
+                return [dict(row) for row in db.execute("SELECT * FROM job_events ORDER BY created_at DESC,id DESC LIMIT 200")]
+
+        @api.get("/api/automation")
+        def jobs(user=Depends(admin)):
+            with connect(path) as db:
+                return [dict(row) for row in db.execute("SELECT * FROM job_runs ORDER BY updated_at DESC LIMIT 200")]
 
     return api
 

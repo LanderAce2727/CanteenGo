@@ -156,11 +156,16 @@ fun CanteenGoApp(model: CanteenViewModel) {
                     )
                     ORDERS -> OrdersScreen(model.orders, selectedOrder ?: model.orders.firstOrNull()?.number,
                         onSelect = { selectedOrder = it }, onBrowse = browse,
+                        pickupPin = model.pickupPin, onRequestPickupPin = model::requestPickupPin,
+                        securePickupEnabled = model.securePickupEnabled,
                         onHomeClick = { route = HOME.name }, onMenuClick = browse,
                         onCartClick = { route = CART.name }, onOrdersClick = { route = ORDERS.name })
-                    STAFF -> StaffDashboardScreen(model.orders, model::advanceOrder)
+                    STAFF -> StaffDashboardScreen(model.orders, model::advanceOrder,
+                        securePickupEnabled = model.securePickupEnabled, onCollect = model::collectOrder)
                     ADMIN -> AdminScreen(model.orders, model.report, model::loadReport, model::updateStock,
-                        onStaff = { route = STAFF.name }, foods = model.foods, isDemo = !model.isOnline)
+                        onStaff = { route = STAFF.name }, foods = model.foods, isDemo = !model.isOnline,
+                        integrationsEnabled = model.securePickupEnabled, integrationOutput = model.integrationOutput,
+                        onIntegration = model::loadIntegration, onDailyReport = model::loadDailyReport)
                 }
             }
         }

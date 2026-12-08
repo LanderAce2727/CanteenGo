@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.canteengo.data.Order
+import com.example.canteengo.data.PickupPin
 import com.example.canteengo.data.OrderStatus
 import com.example.canteengo.data.CartItem
 import com.example.canteengo.data.DemoMenu
@@ -48,7 +49,10 @@ fun OrdersScreen(
     onHomeClick: () -> Unit = {},
     onMenuClick: () -> Unit = {},
     onCartClick: () -> Unit = {},
-    onOrdersClick: () -> Unit = {}
+    onOrdersClick: () -> Unit = {},
+    pickupPin: PickupPin? = null,
+    onRequestPickupPin: (String) -> Unit = {},
+    securePickupEnabled: Boolean = false
 ) {
     val selectedOrder = orders.find { it.number == selectedNumber }
         ?: orders.firstOrNull()
@@ -213,6 +217,13 @@ fun OrdersScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = BrownText
                             )
+
+                            if (securePickupEnabled && selectedOrder.status == OrderStatus.READY) {
+                                PickupPinPanel(
+                                    pickupPin?.takeIf { it.number == selectedOrder.number },
+                                    onRequest = { onRequestPickupPin(selectedOrder.number) }
+                                )
+                            }
 
                             Text(
                                 "Pickup name: ${selectedOrder.customer}",

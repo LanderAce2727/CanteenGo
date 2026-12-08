@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<sales>
+  <sale id="SYNTHETIC-COUNTER-001">
+    <sku>chicken</sku><quantity>1</quantity><unit_price>65.00</unit_price><sold_at>2026-12-01T12:00:00+08:00</sold_at>
+  </sale>
+  <sale id="SYNTHETIC-COUNTER-002">
+    <sku>water</sku><quantity>2</quantity><unit_price>15.00</unit_price><sold_at>2026-12-01T12:05:00+08:00</sold_at>
+  </sale>
+</sales>

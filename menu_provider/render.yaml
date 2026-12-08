@@ -1,0 +1,16 @@
+# Separate blueprint; do not apply this to the existing CanteenGo API.
+services:
+  - type: web
+    name: canteengo-menu-provider
+    runtime: python
+    rootDir: menu_provider
+    plan: free
+    autoDeployTrigger: 'off'
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m uvicorn provider:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.14"
+      - key: CATALOG_SIGNING_KEY
+        sync: false

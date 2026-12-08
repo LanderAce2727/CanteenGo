@@ -30,6 +30,12 @@ class CanteenViewModel : ViewModel() {
         private set
     var report by mutableStateOf("")
         private set
+    var integrationOutput by mutableStateOf("")
+        private set
+    var securePickupEnabled by mutableStateOf(false)
+        private set
+    var pickupPin by mutableStateOf<PickupPin?>(null)
+        private set
     private var api: CanteenApi? = null
     private var session: ServerSession? = null
     private var nextOrderNumber = 1
@@ -42,6 +48,9 @@ class CanteenViewModel : ViewModel() {
 
     private fun clearServerSession() {
         report = ""
+        pickupPin = null
+        integrationOutput = ""
+        securePickupEnabled = false
         session = null
         api = null
         isOnline = false
@@ -91,9 +100,12 @@ class CanteenViewModel : ViewModel() {
                     val appropriatePortal = if (signedIn.role == "student") "Customer Login" else "Admin Login"
                     throw ApiException(403, "Use $appropriatePortal for this account.")
                 }
+                val pickupEnabled = client.securePickupEnabled()
                 val menu = client.menu(signedIn.token)
                 val savedOrders = client.orders(signedIn.token)
                 api = client
+                pickupPin = null
+                securePickupEnabled = pickupEnabled
                 session = signedIn
                 isOnline = true
                 role = signedIn.role
@@ -134,6 +146,7 @@ class CanteenViewModel : ViewModel() {
             val savedOrders = client.orders(token)
             foods = menu
             orders = savedOrders
+            if (savedOrders.none { it.number == pickupPin?.number && it.status == OrderStatus.READY }) pickupPin = null
         }
     }
 
@@ -142,6 +155,18 @@ class CanteenViewModel : ViewModel() {
         val token = session?.token ?: return
         if (format !in listOf("json", "csv", "xml")) return
         request { report = client.report(token, format) }
+    }
+
+    fun loadIntegration(view: String) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        request { integrationOutput = client.integrationRecords(token, view) }
+    }
+
+    fun loadDailyReport(day: String, format: String) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        request { integrationOutput = client.dailyReport(token, day, format) }
     }
 
     fun updateStock(foodId: String, stock: Int) {
@@ -209,6 +234,23 @@ class CanteenViewModel : ViewModel() {
         }
     }
 
+    fun requestPickupPin(number: String) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        if (!securePickupEnabled) return
+        request { pickupPin = client.pickupPin(token, number) }
+    }
+
+    fun collectOrder(number: String, pin: String, cashConfirmed: Boolean) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        if (!securePickupEnabled) return
+        request {
+            val updated = client.collect(token, number, pin, cashConfirmed)
+            orders = orders.map { if (it.number == number) updated else it }
+        }
+    }
+
     fun advanceOrder(number: String) {
         if (!isOnline) {
             orders = orders.map { order ->
@@ -219,6 +261,10 @@ class CanteenViewModel : ViewModel() {
         val client = api ?: return
         val token = session?.token ?: return
         val next = orders.find { it.number == number }?.status?.next() ?: return
+        if (securePickupEnabled && next == OrderStatus.COMPLETED) {
+            message = "Enter the customer pickup PIN and confirm cash payment."
+            return
+        }
         request {
             val updated = client.advance(token, number, next)
             orders = orders.map { if (it.number == number) updated else it }
