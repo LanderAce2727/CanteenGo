@@ -1,7 +1,12 @@
 # Free CanteenGo hosting: Render + Neon
 
-Status: PostgreSQL support and free-service configuration implemented. Live Neon
-connectivity and cloud deployment remain unverified. Related: R4, R8, R12, R13, R17.
+Current status (2026-12-07): the existing Render API and Neon PostgreSQL are online
+according to the user's deployment evidence. Preserve them and their environment/data.
+New provider/import/PIN features are local branch changes, not deployed. Follow
+[TECHNICAL_SETUP.md](TECHNICAL_SETUP.md) for isolated testing and separate-provider setup.
+
+The original hosting instructions below are historical reference. Do not recreate
+the existing service/database or redeploy merely to follow these steps.
 
 ## Architecture and data
 
@@ -12,8 +17,8 @@ use of its temporary filesystem. No paid disk is needed.
 
 Choose Free plans on both providers and stay within their current usage limits.
 Render can sleep after inactivity; its first response can take about a minute.
-The current Android timeouts are shorter: open /api/health in the phone browser,
-wait for status ok, then sign in. Do not repeatedly register while waking the server.
+Updated Android source allows 70 seconds for a response while Render wakes.
+For older APKs, open /api/health in the phone browser, wait for status ok, then sign in. Do not repeatedly register while waking the server.
 If registration succeeded but login timed out, try Sign in with that same account.
 Neon Free also has storage/compute quotas; monitor both provider dashboards.
 
@@ -24,10 +29,9 @@ separate reviewed migration. Never commit databases, .env files or connection UR
 
 ## Before deployment
 
-Review and commit the changes on feature/free-hosting-postgres, then push the
-approved branch yourself. The agent does not commit, push or merge automatically.
-Render must deploy that updated branch/commit; the old main branch does not yet
-contain PostgreSQL support.
+Main already contains PostgreSQL support. New work is on feature/secure-imports-pickup-pin.
+Do not commit, push, merge, migrate production or deploy without explicit permission.
+Review the additive migration and run separate PostgreSQL staging tests first.
 
 ## Render form (manual setup)
 

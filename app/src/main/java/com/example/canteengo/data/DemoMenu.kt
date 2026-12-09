@@ -20,7 +20,8 @@ data class FoodItem(
     val category: String,
     val priceCentavos: Int,
     val emoji: String,
-    val imageRes: Int? = foodImage(id)
+    val imageRes: Int? = foodImage(id),
+    val stock: Int? = null
 )
 
 data class CartItem(val food: FoodItem, val quantity: Int) {
@@ -36,11 +37,15 @@ enum class OrderStatus(val label: String) {
     fun next(): OrderStatus? = entries.getOrNull(ordinal + 1)
 }
 
+/** A pickup secret stays in memory and is cleared on logout. */
+data class PickupPin(val number: String, val pin: String, val expiresAt: Long)
+
 data class Order(
     val number: String,
     val customer: String,
     val items: List<CartItem>,
-    val status: OrderStatus = OrderStatus.PLACED
+    val status: OrderStatus = OrderStatus.PLACED,
+    val createdAt: Long? = null
 ) {
     val totalCentavos: Int get() = items.sumOf { it.totalCentavos }
 }

@@ -27,6 +27,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.canteengo.ui.theme.CanteenGoTheme
+import com.example.canteengo.data.Order
+import com.example.canteengo.data.OrderStatus
+import com.example.canteengo.data.php
+import androidx.compose.foundation.text.selection.SelectionContainer
 
 private val ReportsPeach = Color(0xFFFFF0DC)
 private val ReportsLightPeach = Color(0xFFFFE2C2)
@@ -45,13 +49,21 @@ private data class TopSellingItem(
 
 @Composable
 fun AdminReportsScreen(
-    onNavigate: (String) -> Unit = {}
+    onNavigate: (String) -> Unit = {},
+    orders: List<Order> = emptyList(),
+    isDemo: Boolean = true,
+    report: String = "",
+    onReport: (String) -> Unit = {},
+    integrationsEnabled: Boolean = false,
+    integrationOutput: String = "",
+    onIntegration: (String) -> Unit = {},
+    onDailyReport: (String, String) -> Unit = { _, _ -> }
 ) {
     var selectedPeriod by remember {
-        mutableStateOf("Daily")
+        mutableStateOf(if (isDemo) "Daily" else "All recorded")
     }
 
-    val topSellingItems = remember {
+    val demoTopSellingItems = remember {
         listOf(
             TopSellingItem(
                 "Chicken Rice",
@@ -80,6 +92,14 @@ fun AdminReportsScreen(
         )
     }
 
+    val completed = orders.filter { it.status == OrderStatus.COMPLETED }
+    val collectedValue = php(completed.sumOf { it.totalCentavos })
+    val topSellingItems = if (isDemo) demoTopSellingItems else completed.flatMap { it.items }
+        .groupBy { it.food.id }.values.sortedByDescending { lines -> lines.sumOf { it.quantity } }
+        .take(4).map { lines ->
+            TopSellingItem(lines.first().food.name, lines.first().food.category,
+                lines.sumOf { it.quantity }, php(lines.sumOf { it.totalCentavos }))
+        }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -124,7 +144,7 @@ fun AdminReportsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf("Daily", "Weekly", "Monthly").forEach { period ->
+                (if (isDemo) listOf("Daily", "Weekly", "Monthly") else listOf("All recorded")).forEach { period ->
                     FilterChip(
                         selected = selectedPeriod == period,
                         onClick = { selectedPeriod = period },
@@ -159,8 +179,8 @@ fun AdminReportsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     ReportsSummaryCard(
-                        title = "Total Sales",
-                        value = when (selectedPeriod) {
+                        title = if (isDemo) "Total Sales" else "Collected value",
+                        value = if (!isDemo) collectedValue else when (selectedPeriod) {
                             "Weekly" -> "₱48,250"
                             "Monthly" -> "₱185,600"
                             else -> "₱12,500"
@@ -177,7 +197,7 @@ fun AdminReportsScreen(
 
                     ReportsSummaryCard(
                         title = "Total Orders",
-                        value = when (selectedPeriod) {
+                        value = if (!isDemo) orders.size.toString() else when (selectedPeriod) {
                             "Weekly" -> "720"
                             "Monthly" -> "2,840"
                             else -> "185"
@@ -198,7 +218,7 @@ fun AdminReportsScreen(
                 ) {
                     ReportsSummaryCard(
                         title = "Completed",
-                        value = when (selectedPeriod) {
+                        value = if (!isDemo) completed.size.toString() else when (selectedPeriod) {
                             "Weekly" -> "610"
                             "Monthly" -> "2,400"
                             else -> "150"
@@ -214,8 +234,8 @@ fun AdminReportsScreen(
                     )
 
                     ReportsSummaryCard(
-                        title = "Cancelled",
-                        value = when (selectedPeriod) {
+                        title = if (isDemo) "Cancelled" else "Awaiting pickup",
+                        value = if (!isDemo) (orders.size - completed.size).toString() else when (selectedPeriod) {
                             "Weekly" -> "35"
                             "Monthly" -> "120"
                             else -> "10"
@@ -237,7 +257,7 @@ fun AdminReportsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    "Sales Summary",
+                    if (isDemo) "Sales Summary" else "Order activity",
                     color = ReportsBrown,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge
@@ -255,7 +275,7 @@ fun AdminReportsScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text(
-                            when (selectedPeriod) {
+                            if (!isDemo) "Collected order value" else when (selectedPeriod) {
                                 "Weekly" -> "Weekly Sales"
                                 "Monthly" -> "Monthly Sales"
                                 else -> "Today's Sales"
@@ -265,7 +285,7 @@ fun AdminReportsScreen(
                         )
 
                         Text(
-                            when (selectedPeriod) {
+                            if (!isDemo) collectedValue else when (selectedPeriod) {
                                 "Weekly" -> "₱48,250"
                                 "Monthly" -> "₱185,600"
                                 else -> "₱12,500"
@@ -275,7 +295,11 @@ fun AdminReportsScreen(
                             fontWeight = FontWeight.Bold
                         )
 
-                        val chartValues = when (selectedPeriod) {
+                        val chartValues = if (!isDemo) {
+                            val counts = OrderStatus.entries.map { status -> orders.count { it.status == status } }
+                            val maximum = counts.maxOrNull()?.coerceAtLeast(1) ?: 1
+                            counts.map { it * 100 / maximum }
+                        } else when (selectedPeriod) {
                             "Weekly" -> listOf(35, 55, 45, 75, 60, 90, 70)
                             "Monthly" -> listOf(45, 65, 55, 80, 70, 95, 85)
                             else -> listOf(30, 55, 40, 75, 60, 90, 68)
@@ -318,7 +342,7 @@ fun AdminReportsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            val labels = when (selectedPeriod) {
+                            val labels = if (!isDemo) listOf("Placed", "Preparing", "Ready", "Collected") else when (selectedPeriod) {
                                 "Weekly" -> listOf(
                                     "Mon", "Tue", "Wed", "Thu",
                                     "Fri", "Sat", "Sun"
@@ -343,7 +367,7 @@ fun AdminReportsScreen(
                         }
 
                         Text(
-                            "Sample sales data for display purposes.",
+                            if (isDemo) "Sample sales data for display purposes." else "Bars show recorded orders by status. Use daily summaries for payment-date sales.",
                             color = ReportsMutedBrown,
                             style = MaterialTheme.typography.labelSmall
                         )
@@ -370,6 +394,20 @@ fun AdminReportsScreen(
                 }
             }
 
+            if (!isDemo) {
+                Text("Order report exports", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("json", "csv", "xml").forEach { format ->
+                        OutlinedButton(onClick = { onReport(format) }, modifier = Modifier.weight(1f)) {
+                            Text(format.uppercase())
+                        }
+                    }
+                }
+                if (report.isNotBlank()) SelectionContainer {
+                    Text(report, modifier = Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()))
+                }
+            }
+            if (integrationsEnabled) IntegrationPanel(integrationOutput, onIntegration, onDailyReport)
             Spacer(Modifier.height(8.dp))
         }
 

@@ -25,6 +25,7 @@ import com.example.canteengo.R
 fun CanteenGoApp(model: CanteenViewModel) {
     var route by rememberSaveable { mutableStateOf(WELCOME.name) }
     var connecting by rememberSaveable { mutableStateOf(false) }
+    var googleConnecting by remember { mutableStateOf(false) }
     var loginPortalName by rememberSaveable { mutableStateOf(LoginPortal.CUSTOMER.name) }
     val loginPortal = LoginPortal.valueOf(loginPortalName)
     var hadServerSession by rememberSaveable { mutableStateOf(false) }
@@ -111,38 +112,32 @@ fun CanteenGoApp(model: CanteenViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(Modifier.widthIn(max = 1100.dp).weight(1f).fillMaxWidth()) {
-
-                if (connecting) ServerSignInScreen(
-                    model.busy,
-                    onConnect = { name, password, register ->
-                        model.connect(
-                            ServerConfig.BASE_URL,
-                            name,
-                            password,
-                            register,
-                            portal = loginPortal
-                        ) {
-                            selectedOrder = null
-                            connecting = false
-                            route = accountHome()
-                        }
-                    },
-                    onBack = { connecting = false },
-                    portal = loginPortal,
-                    onGoogle = {
-                        scope.launch {
-                            try {
-                                val token = com.example.canteengo.data.requestGoogleIdToken(context)
-                                model.connectWithGoogle(token, loginPortal) {
-                                    selectedOrder = null
-                                    connecting = false
-                                    route = accountHome()
-                                }
-                            } catch (_: androidx.credentials.exceptions.GetCredentialCancellationException) {
-                                // User closed the account picker.
-                            } catch (_: androidx.credentials.exceptions.GetCredentialException) {
-                                snackbar.showSnackbar("Google sign-in failed. Check your connection and Google account, then try again.")
+                if (connecting) ServerSignInScreen(model.busy || googleConnecting, onConnect = { name, password, register ->
+                    model.connect(ServerConfig.BASE_URL, name, password, register, portal = loginPortal) {
+                        selectedOrder = null
+                        connecting = false
+                        route = accountHome()
+                    }
+                }, onBack = { connecting = false }, portal = loginPortal, onGoogle = {
+                    if (!googleConnecting && !model.busy) scope.launch {
+                        googleConnecting = true
+                        try {
+                            val token = com.example.canteengo.data.requestGoogleIdToken(context)
+                            model.connectWithGoogle(token, loginPortal) {
+                                selectedOrder = null
+                                connecting = false
+                                route = accountHome()
                             }
+                        } catch (_: androidx.credentials.exceptions.GetCredentialCancellationException) {
+                            // User closed the account picker.
+                        } catch (_: androidx.credentials.exceptions.GetCredentialException) {
+                            snackbar.showSnackbar("Google sign-in failed. Check your connection and Google account, then try again.")
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            snackbar.showSnackbar("Could not complete Google sign-in. Please try again.")
+                        } finally {
+                            googleConnecting = false
                         }
                     })
                 else when (destination) {
@@ -203,27 +198,18 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         onHomeClick = { route = HOME.name }, onMenuClick = browse,
                         onCartClick = { route = CART.name }, onOrdersClick = { route = ORDERS.name }
                     )
-
-                    ORDERS -> OrdersScreen(
-                        model.orders,
-                        selectedOrder ?: model.orders.firstOrNull()?.number,
-                        onSelect = { selectedOrder = it },
-                        onBrowse = browse,
-                        onHomeClick = { route = HOME.name },
-                        onMenuClick = browse,
-                        onCartClick = { route = CART.name },
-                        onOrdersClick = { route = ORDERS.name })
-
-                    STAFF -> StaffDashboardScreen(model.orders, model::advanceOrder)
-                    ADMIN -> AdminScreen(
-                        model.orders,
-                        model.report,
-                        model::loadReport,
-                        model::updateStock,
-                        onStaff = { route = STAFF.name },
-                        foods = model.foods,
-                        isDemo = !model.isOnline
-                    )
+                    ORDERS -> OrdersScreen(model.orders, selectedOrder ?: model.orders.firstOrNull()?.number,
+                        onSelect = { selectedOrder = it }, onBrowse = browse,
+                        pickupPin = model.pickupPin, onRequestPickupPin = model::requestPickupPin,
+                        securePickupEnabled = model.securePickupEnabled,
+                        onHomeClick = { route = HOME.name }, onMenuClick = browse,
+                        onCartClick = { route = CART.name }, onOrdersClick = { route = ORDERS.name })
+                    STAFF -> StaffDashboardScreen(model.orders, model::advanceOrder,
+                        securePickupEnabled = model.securePickupEnabled, onCollect = model::collectOrder)
+                    ADMIN -> AdminScreen(model.orders, model.report, model::loadReport, model::updateStock,
+                        onStaff = { route = STAFF.name }, foods = model.foods, isDemo = !model.isOnline,
+                        integrationsEnabled = model.securePickupEnabled, integrationOutput = model.integrationOutput,
+                        onIntegration = model::loadIntegration, onDailyReport = model::loadDailyReport)
                 }
             }
         }

@@ -69,9 +69,8 @@ fun HelpSupportScreen(
         ),
         FAQItem(
             "What payment methods are available?",
-            "Available payment methods depend on the options enabled " +
-                    "by the canteen. You may choose Cash or Online " +
-                    "Payment when checking out, if available."
+            "Pay cash at the canteen counter when collecting your order. " +
+                    "When secure pickup is enabled, show your order reference and pickup PIN to staff."
         ),
         FAQItem(
             "What if my order is incorrect?",

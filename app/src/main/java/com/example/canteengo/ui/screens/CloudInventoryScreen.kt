@@ -180,51 +180,23 @@ fun CloudInventoryScreen(
             Card(
                 onClick = {
                     foodId = food.id
-                    servings = ""
+                    servings = food.stock?.toString().orEmpty()
                     flashKey++
                     scope.launch { listState.animateScrollToItem(0) }
                 },
+
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = InvCream),
                 border = BorderStroke(1.5.dp, if (selected) InvOrange else Color.Transparent)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .background(InvLightPeach, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(food.emoji, style = MaterialTheme.typography.titleLarge)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            food.name,
-                            color = InvBrown,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                        Text(
-                            "${food.category} · ${php(food.priceCentavos)}",
-                            color = InvMutedBrown,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Text(
-                            "ID: ${food.id}",
-                            color = InvMutedBrown,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                    Icon(
-                        Icons.Outlined.Edit,
-                        contentDescription = "Update servings",
-                        tint = InvOrange
-                    )
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${food.emoji} ${food.name}", style = MaterialTheme.typography.titleMedium)
+                    Text("${food.category} • ${php(food.priceCentavos)}")
+                    Text("ID: ${food.id}")
+                    food.stock?.let { Text("Available servings: $it") }
+                    Text("Tap to update servings")
+
                 }
             }
         }

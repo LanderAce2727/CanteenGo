@@ -19,4 +19,3 @@ suspend fun requestGoogleIdToken(context: Context): String {
     }
     throw IllegalStateException("Unsupported credential")
 }
-

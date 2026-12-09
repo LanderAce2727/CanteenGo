@@ -1,28 +1,71 @@
-# IT312 group implementation status
+# CanteenGo technical implementation status — 2026-12-08
 
-Scope: five-member Track B proposal, cash on pickup. Instructor approval is still pending.
-This checklist distinguishes working code from the remaining final-project deliverables.
+Branch: feature/secure-imports-pickup-pin, from clean main at 86de496. Existing Render API and Neon PostgreSQL are reported online with prior deployment screenshots. No new live verification, production write or deployment was performed. Existing frontend designs are preserved.
 
-| ID | Current status | Next work |
+Original briefing/rating PDFs and Word documents were not found locally. IDs retain the preliminary mapping; this is not instructor compliance certification. QR-to-PIN substitution requires instructor approval, pending confirmation. Academic documentation and human evaluation are excluded.
+
+| ID | Technical status | Evidence / remaining verification |
 | --- | --- | --- |
-| R1 | Not built | Signed drop-folder pipeline, log, reject handling and archive |
-| R2 | Not built | Schedule imports and daily sales/stock summaries |
-| R3 | Proposal drafted in conversation | Approved proposal, solution document and diagrams |
-| R4 | Not complete | Signed QR pickup + actual cloud deployment and justification |
-| R5 | Not built | Independent menu API client with error handling |
-| R6 | Partial | Holiday date API works; checkout enforcement, caching and closures remain |
-| R7 | Working first version | 13 endpoints; refine API spec as integration features are added |
-| R8 | Working first version | Native student, staff and admin views call the backend API |
-| R9 | Not built | JSON/CSV/XML mapping tables, adapters and rejection logs |
-| R10 | Working first version | Masked order reports in CSV, JSON and XML |
-| R11 | Partial | API body/query validation works; importer and upstream schemas remain |
-| R12 | Working first version | Salted password hashes, expiring/revocable sessions and three roles |
-| R13 | Partial | Parameterized SQL and ignored config; deploy with HTTPS |
-| R14 | Not built | HMAC manifests and durable replay rejection |
-| R15 | Not built | Signed, expiring, single-use pickup code/QR workflow |
-| R16 | Working first version | Report masking; audit placement, status changes and stock updates |
-| R17 | Partial | API/security tests added; mapping and tampered-file tests still required |
-| R18 | External work required | 30 real raters, signed sheets, consented photos, masterlist and summaries |
+| R1 | Implemented and tested locally | imports.py, automation.py, source_bundle.py: signed bounded pipeline, validation, quarantine, row logs, OS lock and archive recovery; production inbox/retention pending |
+| R2 | Implemented and tested locally; activation pending | automation.py: configurable worker, durable jobs/events, leases, retries, summaries; persistent scheduled worker not installed |
+| R3 | Outside current technical scope | No academic deliverables implemented |
+| R4 | Existing cloud online (user evidence); formal criterion unverified | Existing Render/Neon preserved; PIN substitution is not automatically approved |
+| R5 | Independent provider and adapter tested locally | menu_provider/provider.py + catalog.json, HTTPS adapter; separate deployment and live connectivity pending |
+| R6 | Existing implementation retained | Nager.Date operating-days endpoint and regression tests; no new live upstream check |
+| R7 | Existing and new API routes tested locally | app.py, pickup.py, imports.py; new routes require explicit technical activation |
+| R8 | Android/API integration implemented; phone verification pending | Existing flows plus PIN, collection dialog and admin integration views; build/unit checks below |
+| R9 | Implemented and tested locally | Independent catalog JSON, supplier CSV and counter-sales XML mapped/normalized; synthetic sources, not real organizations |
+| R10 | Implemented and tested locally | Existing masked order exports plus daily paid-sales/exception summaries in JSON/CSV/XML |
+| R11 | Implemented and tested locally | Strict bodies, request limits, money/quantity/SKU validation, XML DTD/entity rejection, deduplication and stock limits |
+| R12 | Existing controls retained and new roles tested | Owner-only PIN, staff/admin collection, admin imports/reports; sessions/password hashes retained |
+| R13 | Partial operational verification | Existing HTTPS/TLS/config preserved; backup/monitoring and new service rollout pending |
+| R14 | Implemented and tested locally | Source/format HMAC-SHA256, digest, timestamp tolerance, durable nonce replay checks and tampered-file rejection |
+| R15 | PIN tested; instructor substitution pending | Unique order reference, 15-minute PIN, five attempts, cooldown, single use, cash confirmation and audit; QR not implemented |
+| R16 | Implemented and tested locally | Existing masking/audit plus PIN/payment records, import logs and durable job history; retention policy pending |
+| R17 | Expanded automated checks; environment verification partial | Isolated security/integration/concurrency tests and Android build/unit tasks; PostgreSQL features and phone runtime pending |
+| R18 | Outside current technical scope | No surveys, scores or human evaluation created |
+
+## Current integration — 2026-12-08
+
+User authorized local integration of feature/secure-imports-pickup-pin with classmate
+API/UI changes in origin/main bd02a3b. Feature work saved as 41173e4, with local main
+as merge target. Google login/new layouts retained; PIN, inventory, live order/report
+callbacks restored. Both import contracts retained and legacy security gaps fixed.
+
+Combined backend results: 142 passed, 39 PostgreSQL cases skipped, one existing
+warning (228.32s). Android debug build and 5 unit tests passed. New merge regressions
+are in test_merge_security.py; detailed evidence in TECHNICAL_TEST_RESULTS.md.
+Google tokeninfo production verification review, live OAuth/phone, separate PostgreSQL,
+provider/worker scheduling/deployment and approved technical activation remain pending.
+Staff/Stall management pages are local-only design previews, not live CRUD.
+No push, production write, account change or deployment was performed.
+
+## Current checklist and technical change log
+
+### 2026-12-07 — Independent imports and secure pickup
+
+- [x] Audit clean main and create requested branch, preserving collaborators' work.
+- [x] Inspect deployment, architecture, database, auth, exports, holiday integration and tests.
+- [x] Keep root Render config, Neon credentials/data and internal menu contracts.
+- [x] Add explicit additive migration, isolated sandbox, provider and synthetic sources.
+- [x] Implement signed imports, staging catalog, stock deltas, replay controls, automation and archives.
+- [x] Implement secure PIN/cash collection and wire existing Android screens.
+- [x] Add more than 20 meaningful software cases; no fabricated results.
+- [x] Record final checks: 115 backend passes/37 PostgreSQL skips, 3 additional cases passed, debug build and 5 Android unit tests passed.
+- [ ] Dedicated PostgreSQL and phone verification.
+- [x] Local commit/merge explicitly requested on 2026-12-08.
+- [ ] Publication/push, production migration and deployment remain unauthorized.
+
+Migration 001 adds tables only and is never applied automatically to the deployed database. Technical features default OFF. Partner catalog remains separate from internal menu/prices/inventory; signed delivery/counter-sale transactions apply stock deltas only in explicitly selected targets, currently isolated tests.
+
+Initial backend run: 93 passed, 37 skipped, one existing warning (196.52s).
+Focused extended run: 50 passed, one existing warning (51.90s).
+First Android assembleDebug + testDebugUnitTest passed (1m12s).
+Final full regression: 115 passed, 37 skipped, one existing warning (197.99s). Three additional worker/source cases passed separately (4.72s). Final debug APK build succeeded; 5 Android unit tests passed. Pickup PIN/dialog previews rendered. See TECHNICAL_TEST_RESULTS.md for commands, 57 new cases and verification limits.
+
+Suggested ownership: backend/security reviews migration/PIN/auth; integrations maintains sources/worker; Android verifies phone/design; QA runs separate PostgreSQL/concurrency checks; lead approves rollout.
+
+See [TECHNICAL_SETUP.md](TECHNICAL_SETUP.md) for exact files, source contracts, isolated commands, provider setup and remaining blockers. Historical entries below are superseded where they conflict.
 
 ## Development change log
 

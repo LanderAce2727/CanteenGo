@@ -6,4 +6,3 @@ object ServerConfig {
     /**Not a secret. Must be the WEB application client ID.*/
     const val GOOGLE_WEB_CLIENT_ID = "152769591018-eu1mrbk5l5rpu84bn5el5m3f4j57eqfp.apps.googleusercontent.com"
 }
-

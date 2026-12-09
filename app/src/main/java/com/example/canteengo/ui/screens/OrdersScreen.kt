@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.canteengo.data.Order
+import com.example.canteengo.data.PickupPin
 import com.example.canteengo.data.OrderStatus
 import com.example.canteengo.data.CartItem
 import com.example.canteengo.data.DemoMenu
@@ -49,7 +50,10 @@ fun OrdersScreen(
     onHomeClick: () -> Unit = {},
     onMenuClick: () -> Unit = {},
     onCartClick: () -> Unit = {},
-    onOrdersClick: () -> Unit = {}
+    onOrdersClick: () -> Unit = {},
+    pickupPin: PickupPin? = null,
+    onRequestPickupPin: (String) -> Unit = {},
+    securePickupEnabled: Boolean = false
 ) {
     var showDetails by remember { mutableStateOf(false) }
 
@@ -133,6 +137,7 @@ fun OrdersScreen(
                         OrderCard(order) {
                             onSelect(order.number)
                             showDetails = true
+
                         }
                     }
                 }
@@ -235,6 +240,10 @@ fun OrdersScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
 
+                    if (securePickupEnabled && selectedOrder.status == OrderStatus.READY) {
+                        PickupPinPanel(pickupPin?.takeIf { it.number == selectedOrder.number },
+                            onRequest = { onRequestPickupPin(selectedOrder.number) })
+                    }
                     Text(
                         "Pickup Name: ${selectedOrder.customer}",
                         color = MutedBrown
@@ -555,5 +564,3 @@ private fun OrdersScreenPreview() {
         }
     }
 }
-
-

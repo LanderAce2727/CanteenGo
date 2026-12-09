@@ -29,8 +29,10 @@ def main():
 
     imp_cmd = sub.add_parser("run-import", help="Process signed CSV/XML files in drop_folder")
     imp_cmd.add_argument("--drop-dir", default="drop_folder")
+    imp_cmd.add_argument("--database", required=True, help="Explicit isolated database target")
 
-    sub.add_parser("daily-summary", help="Print 24-hour import exception and low-stock summary")
+    summary_cmd = sub.add_parser("daily-summary", help="Print 24-hour import exception and low-stock summary")
+    summary_cmd.add_argument("--database", required=True, help="Explicit isolated database target")
 
     sign_cmd = sub.add_parser("sign-file", help="Generate a signed .manifest.json for a CSV/XML file")
     sign_cmd.add_argument("--file", required=True)
@@ -38,15 +40,18 @@ def main():
     sign_cmd.add_argument("--manifest-id", required=True)
 
     sync_cmd = sub.add_parser("sync-students", help="Sync active students from external JSON directory API")
-    sync_cmd.add_argument("--url", default=os.getenv("STUDENT_DIRECTORY_URL", "http://127.0.0"))
+    sync_cmd.add_argument("--url", default=os.getenv("STUDENT_DIRECTORY_URL"))
+    sync_cmd.add_argument("--database", required=True, help="Explicit isolated database target")
 
     link_cmd = sub.add_parser("link-google", help="Link a staff/admin account to a Google email")
     link_cmd.add_argument("--username", required=True)
     link_cmd.add_argument("--email", required=True)
 
     args = parser.parse_args()
-    path = app.state.db_path
-    initialize(path)
+    path = getattr(args, "database", None) or app.state.db_path
+    # Signing a local file must never initialize the configured cloud database.
+    if args.command != "sign-file":
+        initialize(path)
 
     if args.command == "create-user":
         password = getpass("Password (8+ characters, letters and numbers): ")
@@ -75,7 +80,10 @@ def main():
         target = Path(args.file)
         if not target.is_file():
             parser.error(f"File not found: {target}")
-        raw = target.read_bytes()
+        with target.open("rb") as source:
+            raw = source.read(1048577)
+        if len(raw) > 1048576:
+            parser.error("File exceeds the 1 MiB import limit")
         fhash = compute_sha256(raw)
         ts = int(time.time())
         sig = sign_manifest(args.manifest_id, target.name, args.type, fhash, ts)
@@ -92,6 +100,8 @@ def main():
         print(f"Signed manifest written to {out}")
 
     elif args.command == "sync-students":
+        if not args.url:
+            parser.error("Provide --url or STUDENT_DIRECTORY_URL")
         result = sync_student_directory_api(path, args.url)
         print(json.dumps(result, indent=2))
 

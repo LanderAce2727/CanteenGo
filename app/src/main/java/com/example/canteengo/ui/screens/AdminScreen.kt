@@ -48,7 +48,11 @@ fun AdminScreen(
     onStock: (String, Int) -> Unit,
     onStaff: () -> Unit,
     foods: List<com.example.canteengo.data.FoodItem> = DemoMenu.foods,
-    isDemo: Boolean = true
+    isDemo: Boolean = true,
+    integrationsEnabled: Boolean = false,
+    integrationOutput: String = "",
+    onIntegration: (String) -> Unit = {},
+    onDailyReport: (String, String) -> Unit = { _, _ -> }
 ) {
     var selectedTab by rememberSaveable {
         mutableStateOf("Dashboard")
@@ -69,10 +73,20 @@ fun AdminScreen(
                     MenuManageBottomNavigation(onNavigate = { selectedTab = it })
                 }
             }
-            "Orders" -> AdminOrdersScreen(onNavigate = { selectedTab = it })
-            "Staff" -> AdminStaffScreen(onNavigate = { selectedTab = it })
-            "Stalls" -> AdminStallsScreen(onNavigate = { selectedTab = it })
-            "Reports" -> AdminReportsScreen(onNavigate = { selectedTab = it })
+            "Orders" -> AdminOrdersScreen(onNavigate = { selectedTab = it },
+                liveOrders = orders, isDemo = isDemo, onManage = onStaff)
+            "Staff" -> Column(Modifier.fillMaxSize()) {
+                if (!isDemo) Text("Staff management preview · changes here are local only.", modifier = Modifier.padding(12.dp))
+                Box(Modifier.weight(1f)) { AdminStaffScreen(onNavigate = { selectedTab = it }) }
+            }
+            "Stalls" -> Column(Modifier.fillMaxSize()) {
+                if (!isDemo) Text("Stall management preview · changes here are local only.", modifier = Modifier.padding(12.dp))
+                Box(Modifier.weight(1f)) { AdminStallsScreen(onNavigate = { selectedTab = it }) }
+            }
+            "Reports" -> AdminReportsScreen(onNavigate = { selectedTab = it },
+                orders = orders, isDemo = isDemo, report = report, onReport = onReport,
+                integrationsEnabled = integrationsEnabled, integrationOutput = integrationOutput,
+                onIntegration = onIntegration, onDailyReport = onDailyReport)
         }
         return
     }
@@ -139,6 +153,7 @@ fun AdminScreen(
                             color = Color.White.copy(alpha = 0.9f),
                             style = MaterialTheme.typography.bodyMedium
                         )
+
                     }
                 }
 

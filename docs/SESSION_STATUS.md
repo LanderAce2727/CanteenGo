@@ -1,4 +1,72 @@
-# CanteenGo session handoff — 2026-11-28
+# CanteenGo session handoff — updated 2026-12-08
+
+## Latest authorized integration
+
+User requested checking and locally merging feature/secure-imports-pickup-pin with
+the classmate's API/UI changes already merged on GitHub. Fetched origin/main at
+bd02a3b (PR #2, fellrose-api). Original uncommitted feature work was saved as local
+commit 41173e4 before starting the merge, preserving both histories.
+
+The integration retains Google sign-in and the new frontend layouts, reconnects
+PIN/cash collection and live admin orders/reports, and keeps both import contracts.
+Legacy import security issues were fixed: no default signing key/shared passwords,
+timestamp expiry, bounded parsing, replay checks, safe paths, stock caps, no price/
+stock overwrite of existing catalog foods, no privileged directory provisioning,
+and no raw student rejection logs. Duplicate Google schema setup was removed.
+A nested Google-admin test is now collected normally. Google token claims/portal
+checks were strengthened; the tokeninfo adapter remains a production review item.
+
+Cash pickup remains supported; incoming GCash/QR placeholders were removed and
+drop-off is unavailable. Staff/stall account-management pages remain local-only
+previews and are labelled accordingly. They are not completed backend CRUD flows.
+Existing student/staff/admin workflows and visual identity are preserved.
+
+Final combined verification: 142 backend tests passed, 39 PostgreSQL cases skipped,
+one existing TestClient warning (228.32s). Android assembleDebug succeeded; 5 unit
+tests passed. No production database, account, password or environment value changed.
+The first Android compile callback issue was fixed; the final build passed.
+See TECHNICAL_TEST_RESULTS.md for current results and remaining verification.
+
+Local commit/merge is authorized for THIS request. Publishing/pushing, deployment
+and production migrations are still not authorized. Technical features default OFF
+until the separately approved migration/activation. PostgreSQL, Google on-device,
+provider/worker deployment and phone checks remain pending. Instructor acceptance
+of QR-to-PIN substitution remains unconfirmed.
+
+Integration target is local main. Read Git status/log for the final merge commit.
+Earlier branch-only/no-commit instructions below are historical and superseded for
+this explicitly authorized local merge. Do not auto-push or deploy.
+
+# Previous handoff — 2026-12-07
+
+## Current technical development branch
+
+Branch: feature/secure-imports-pickup-pin, created from clean main at 86de496.
+The latest user request requires a branch and prohibits commit, push, merge or
+deployment without permission. Earlier main-only notes are historical.
+
+Implemented locally: independent menu_provider API/JSON; synthetic CSV/XML;
+signed imports; catalog staging without menu/price overwrite; transactional stock
+deltas; replay controls; rejection/history/archive; scheduled jobs and summaries;
+secure pickup PIN/cash confirmation; explicit additive migration; Android controls
+preserving existing designs. More than 20 meaningful software cases were added.
+
+Render configuration, Neon data and private .env remain untouched. Features default
+OFF until migration and explicit activation. Original instructor documents were
+unavailable; QR-to-PIN substitution is pending instructor confirmation. No QR
+scanning or human evaluation work was implemented.
+
+Verification: 115 backend tests passed, 37 PostgreSQL cases skipped; 3 additional
+worker/source tests passed. Final debug build succeeded; 5 Android unit tests passed.
+Pickup previews rendered. Read TECHNICAL_TEST_RESULTS.md for coverage and limits.
+
+Read TECHNICAL_SETUP.md and IMPLEMENTATION_STATUS.md for commands, files, results
+and staging/phone/rollout blockers. No commit or publication has been performed.
+Preserve the existing account notes and private configuration.
+
+The notes below are historical.
+
+# Previous handoff — 2026-11-28
 
 ## Latest customer/admin login update
 

@@ -2,6 +2,11 @@
 import json
 import time
 import httpx
+import pytest
+
+@pytest.fixture(autouse=True)
+def integration_key(monkeypatch):
+    monkeypatch.setenv("CANTEENGO_HMAC_SECRET", "synthetic-only-integration-key-32-bytes")
 from canteengo.database import initialize, connect
 from canteengo.integration import (
     compute_sha256,
@@ -89,7 +94,7 @@ def test_xml_catalog_drop_folder_and_daily_summary(tmp_path):
     summary = generate_daily_summary(db_path)
     assert summary["total_imports"] == 1
     assert summary["total_rejections"] == 1
-    assert any(item["id"] == "XML01" for item in summary["low_stock_items"])
+    assert any(item["id"] == "xml01" for item in summary["low_stock_items"])
 
 
 def test_student_directory_json_api_sync(tmp_path):

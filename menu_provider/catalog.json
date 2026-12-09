@@ -1,0 +1,60 @@
+{
+  "items": [
+    {
+      "sku": "chicken",
+      "title": "Chicken adobo",
+      "description": "Savory chicken with steamed rice.",
+      "category": "Meals",
+      "price": "65.00"
+    },
+    {
+      "sku": "sisig",
+      "title": "Sisig rice bowl",
+      "description": "Pork sisig over fluffy rice.",
+      "category": "Meals",
+      "price": "75.00"
+    },
+    {
+      "sku": "vegetables",
+      "title": "Vegetable rice bowl",
+      "description": "Seasonal vegetables with rice.",
+      "category": "Meals",
+      "price": "45.00"
+    },
+    {
+      "sku": "pancit",
+      "title": "Pancit canton",
+      "description": "Stir-fried noodles and vegetables.",
+      "category": "Snacks",
+      "price": "35.00"
+    },
+    {
+      "sku": "sandwich",
+      "title": "Egg sandwich",
+      "description": "Fresh egg filling in soft bread.",
+      "category": "Snacks",
+      "price": "30.00"
+    },
+    {
+      "sku": "banana",
+      "title": "Banana cue",
+      "description": "Sweet caramelized banana skewers.",
+      "category": "Snacks",
+      "price": "20.00"
+    },
+    {
+      "sku": "tea",
+      "title": "Iced tea",
+      "description": "Refreshing chilled lemon tea.",
+      "category": "Drinks",
+      "price": "20.00"
+    },
+    {
+      "sku": "water",
+      "title": "Bottled water",
+      "description": "Cool drinking water, 500 ml.",
+      "category": "Drinks",
+      "price": "15.00"
+    }
+  ]
+}

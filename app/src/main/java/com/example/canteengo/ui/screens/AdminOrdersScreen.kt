@@ -26,6 +26,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.canteengo.ui.theme.CanteenGoTheme
+import com.example.canteengo.data.Order
+import com.example.canteengo.data.OrderStatus
+import com.example.canteengo.data.php
 
 private val OrdersPeach = Color(0xFFFFF0DC)
 private val OrdersLightPeach = Color(0xFFFFE2C2)
@@ -50,11 +53,14 @@ private data class AdminSampleOrder(
 
 @Composable
 fun AdminOrdersScreen(
-    onNavigate: (String) -> Unit = {}
+    onNavigate: (String) -> Unit = {},
+    liveOrders: List<Order> = emptyList(),
+    isDemo: Boolean = true,
+    onManage: () -> Unit = {}
 ) {
 
     // SAMPLE ORDERS - UI ONLY
-    val orders = remember {
+    val samples = remember {
         listOf(
             AdminSampleOrder(
                 id = "ORD-1001",
@@ -112,6 +118,25 @@ fun AdminOrdersScreen(
                 payment = "Cash"
             )
         )
+    }
+
+    val orders = if (isDemo) samples else liveOrders.map { order ->
+        val created = order.createdAt?.let { java.util.Date(it * 1000) }
+        val dateFormat = java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.US)
+        val timeFormat = java.text.SimpleDateFormat("h:mm a", java.util.Locale.US)
+        dateFormat.timeZone = java.util.TimeZone.getTimeZone("Asia/Manila")
+        timeFormat.timeZone = dateFormat.timeZone
+        AdminSampleOrder(order.number, order.customer,
+            order.items.joinToString { "${it.quantity} × ${it.food.name}" },
+            order.items.sumOf { it.quantity }, php(order.totalCentavos),
+            created?.let(dateFormat::format) ?: "Date unavailable",
+            created?.let(timeFormat::format).orEmpty(),
+            when (order.status) {
+                OrderStatus.PLACED -> "Pending"
+                OrderStatus.PREPARING -> "Preparing"
+                OrderStatus.READY -> "Ready"
+                OrderStatus.COMPLETED -> "Completed"
+            }, "Cash")
     }
 
     var searchText by rememberSaveable {
@@ -177,6 +202,12 @@ fun AdminOrdersScreen(
                 )
             }
 
+
+            if (!isDemo) {
+                OutlinedButton(onClick = onManage, modifier = Modifier.fillMaxWidth()) {
+                    Text("Open preparation & pickup")
+                }
+            }
 
             // SEARCH BAR
             OutlinedTextField(

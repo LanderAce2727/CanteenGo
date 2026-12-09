@@ -38,7 +38,8 @@ class CanteenApi(address: String) {
             try {
                 connection.requestMethod = method
                 connection.connectTimeout = 8000
-                connection.readTimeout = 10000
+                // Render Free may need roughly one minute to wake after inactivity.
+                connection.readTimeout = 70000
                 connection.instanceFollowRedirects = false
                 connection.setRequestProperty("Accept", "application/json")
                 token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
@@ -84,6 +85,18 @@ class CanteenApi(address: String) {
         return ServerSession(json.getString("access_token"), json.getString("username"), json.getString("role"))
     }
 
+    suspend fun securePickupEnabled(): Boolean =
+        JSONObject(request("GET", "/api/health")).optBoolean("secure_pickup", false)
+
+    suspend fun pickupPin(token: String, number: String): PickupPin {
+        val json = JSONObject(request("POST", "/api/orders/$number/pickup-pin", token))
+        return PickupPin(json.getString("number"), json.getString("pin"), json.getLong("expires_at"))
+    }
+
+    suspend fun collect(token: String, number: String, pin: String, cashConfirmed: Boolean): Order =
+        order(JSONObject(request("POST", "/api/orders/$number/collect", token,
+            JSONObject().put("pin", pin).put("cash_confirmed", cashConfirmed))))
+
     suspend fun googleLogin(idToken: String, portal: LoginPortal): ServerSession {
         val json = JSONObject(request("POST", "/api/auth/google",
             body = JSONObject().put("id_token", idToken)
@@ -91,6 +104,7 @@ class CanteenApi(address: String) {
         return ServerSession(json.getString("access_token"), json.getString("username"),
             json.getString("role"), json.optString("display_name", ""))
     }
+
 
     suspend fun logout(token: String) { request("POST", "/api/auth/logout", token) }
 
@@ -118,13 +132,30 @@ class CanteenApi(address: String) {
     suspend fun report(token: String, format: String): String =
         request("GET", "/api/reports/orders?format=$format", token)
 
+    suspend fun integrationRecords(token: String, view: String): String {
+        val path = when (view) {
+            "history" -> "/api/imports"
+            "exceptions" -> "/api/import-events"
+            "catalog" -> "/api/catalog/external"
+            "jobs" -> "/api/automation"
+            else -> throw IllegalArgumentException("Choose an integration view")
+        }
+        return JSONArray(request("GET", path, token)).toString(2)
+    }
+
+    suspend fun dailyReport(token: String, day: String, format: String): String {
+        require(day.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")) && format in listOf("json", "csv", "xml"))
+        return request("GET", "/api/reports/daily?day=$day&format=$format", token)
+    }
+
     suspend fun updateStock(token: String, foodId: String, stock: Int) {
         request("PATCH", "/api/menu/$foodId/stock", token, JSONObject().put("stock", stock))
     }
 
     private fun food(json: JSONObject) = FoodItem(
         json.getString("id"), json.getString("name"), json.getString("description"),
-        json.getString("category"), json.getInt("price_centavos"), json.getString("emoji")
+        json.getString("category"), json.getInt("price_centavos"), json.getString("emoji"),
+        stock = if (json.has("stock")) json.getInt("stock") else null
     )
 
     private fun order(json: JSONObject): Order {
@@ -133,6 +164,7 @@ class CanteenApi(address: String) {
             List(lines.length()) {
                 val line = lines.getJSONObject(it)
                 CartItem(food(line.getJSONObject("food")), line.getInt("quantity"))
-            }, OrderStatus.valueOf(json.getString("status")))
+            }, OrderStatus.valueOf(json.getString("status")),
+            createdAt = if (json.has("created_at")) json.getLong("created_at") else null)
     }
 }

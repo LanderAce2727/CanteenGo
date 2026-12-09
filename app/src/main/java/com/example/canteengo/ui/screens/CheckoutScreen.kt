@@ -71,9 +71,8 @@ fun CheckoutScreen(
         mutableStateOf("")
     }
 
-    var paymentMethod by rememberSaveable {
-        mutableStateOf("Cash")
-    }
+    val paymentMethod = "Cash"
+    LaunchedEffect(Unit) { fulfillmentMode = "Pick Up" }
 
     var locationExpanded by remember {
         mutableStateOf(false)
@@ -193,13 +192,12 @@ fun CheckoutScreen(
 
                             FulfillmentOption(
                                 title = "Drop-off",
-                                description = "Deliver to location",
+                                description = "Not available",
+                                enabled = false,
                                 icon = Icons.Outlined.LocationOn,
                                 selected = fulfillmentMode == "Drop-off",
                                 modifier = Modifier.weight(1f),
-                                onClick = {
-                                    fulfillmentMode = "Drop-off"
-                                }
+                                onClick = {}
                             )
                         }
 
@@ -478,59 +476,10 @@ fun CheckoutScreen(
                                 "Pay in cash when your order is delivered."
                             },
                             selected = paymentMethod == "Cash",
-                            onClick = {
-                                paymentMethod = "Cash"
-                            }
+                            onClick = {}
                         )
 
-                        // GCASH OPTION
-                        PaymentOption(
-                            title = "GCash",
-                            description = "Pay online using GCash.",
-                            selected = paymentMethod == "GCash",
-                            onClick = {
-                                paymentMethod = "GCash"
-                            }
-                        )
 
-                        // GCASH INFORMATION PLACEHOLDER
-                        if (paymentMethod == "GCash") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = LightPeach
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.AccountBalanceWallet,
-                                        contentDescription = "GCash",
-                                        tint = Orange,
-                                        modifier = Modifier.size(36.dp)
-                                    )
-
-                                    Text(
-                                        "GCash Payment",
-                                        color = BrownText,
-                                        fontWeight = FontWeight.Bold
-                                    )
-
-                                    Text(
-                                        "GCash payment and QR code will be available once the payment API is connected.",
-                                        color = MutedBrown,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -674,12 +623,13 @@ private fun FulfillmentOption(
     description: String,
     icon: ImageVector,
     selected: Boolean,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Card(
         modifier = modifier
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) LightPeach else WhiteCream

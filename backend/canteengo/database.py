@@ -169,20 +169,3 @@ def initialize(path):
                 [(food["id"], food["name"], food["description"], food["category"],
                   food["price_centavos"], food["emoji"], food["stock"]) for food in menu],
             )
-        if postgres:
-            db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT")
-
-        elif not any(r["name"] == "google_sub" for r in db.execute("PRAGMA table_info(users)").fetchall()):
-            db.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
-            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub)")
-
-        if postgres:
-            db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT")
-            db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_email TEXT")
-        else:
-            columns = {r["name"] for r in db.execute("PRAGMA table_info(users)").fetchall()}
-            if "google_sub" not in columns:
-                db.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
-            if "google_email" not in columns:
-                db.execute("ALTER TABLE users ADD COLUMN google_email TEXT")
-                db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub)")
