@@ -15,6 +15,10 @@ import com.example.canteengo.data.LoginPortal
 import com.example.canteengo.ui.navigation.AppDestination.*
 import com.example.canteengo.ui.screens.*
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.canteengo.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,6 +40,7 @@ fun CanteenGoApp(model: CanteenViewModel) {
         "staff" -> STAFF.name
         else -> HOME.name
     }
+
     val back: () -> Unit = {
         if (!model.busy) {
             if (connecting) connecting = false
@@ -73,17 +78,23 @@ fun CanteenGoApp(model: CanteenViewModel) {
     Scaffold(
         topBar = {
             if (destination != WELCOME && !connecting) TopAppBar(
-                title = { Text(when (destination) {
-                    STAFF -> "CanteenGo · Staff"
-                    ADMIN -> "CanteenGo · Admin"
-                    else -> "CanteenGo"
-                }) },
+                title = {
+                    Image(
+                        painter = painterResource(id = R.drawable.canteengo_wordmark),
+                        contentDescription = "CanteenGo",
+                        modifier = Modifier.height(34.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                },
                 navigationIcon = {
                     if (destination == CHECKOUT || (destination == STAFF && model.role == "admin"))
                         TextButton(onClick = back, enabled = !model.busy) { Text("Back") }
                 },
                 actions = {
-                    if (model.isOnline) TextButton(onClick = model::refresh, enabled = !model.busy) { Text("Refresh") }
+                    if (model.isOnline) TextButton(
+                        onClick = model::refresh,
+                        enabled = !model.busy
+                    ) { Text("Refresh") }
                     TextButton(enabled = !model.busy, onClick = {
                         if (model.isOnline) model.disconnect {
                             selectedOrder = null
@@ -95,39 +106,45 @@ fun CanteenGoApp(model: CanteenViewModel) {
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (destination != WELCOME && !connecting) Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    if (model.isOnline) "Signed in as ${model.displayName.ifBlank { model.username }} · ${model.role} · Refresh for updates"
-                    else "Local demo · Orders are not sent to the canteen",
-                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp)
-                )
-            }
+        Column(
+            Modifier.fillMaxSize().padding(padding),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Box(Modifier.widthIn(max = 1100.dp).weight(1f).fillMaxWidth()) {
-                if (connecting) ServerSignInScreen(model.busy, onConnect = { name, password, register ->
-                    model.connect(ServerConfig.BASE_URL, name, password, register, portal = loginPortal) {
-                        selectedOrder = null
-                        connecting = false
-                        route = accountHome()
-                    }
-                }, onBack = { connecting = false }, portal = loginPortal, onGoogle = {
-                    scope.launch {
-                        try {
-                            val token = com.example.canteengo.data.requestGoogleIdToken(context)
-                            model.connectWithGoogle(token, loginPortal) {
-                                selectedOrder = null
-                                connecting = false
-                                route = accountHome()
-                            }
-                        } catch (_: androidx.credentials.exceptions.GetCredentialCancellationException) {
-                            // User closed the account picker.
-                        } catch (_: androidx.credentials.exceptions.GetCredentialException) {
-                            snackbar.showSnackbar("Google sign-in failed. Check your connection and Google account, then try again.")
+
+                if (connecting) ServerSignInScreen(
+                    model.busy,
+                    onConnect = { name, password, register ->
+                        model.connect(
+                            ServerConfig.BASE_URL,
+                            name,
+                            password,
+                            register,
+                            portal = loginPortal
+                        ) {
+                            selectedOrder = null
+                            connecting = false
+                            route = accountHome()
                         }
-                    }
-                })
+                    },
+                    onBack = { connecting = false },
+                    portal = loginPortal,
+                    onGoogle = {
+                        scope.launch {
+                            try {
+                                val token = com.example.canteengo.data.requestGoogleIdToken(context)
+                                model.connectWithGoogle(token, loginPortal) {
+                                    selectedOrder = null
+                                    connecting = false
+                                    route = accountHome()
+                                }
+                            } catch (_: androidx.credentials.exceptions.GetCredentialCancellationException) {
+                                // User closed the account picker.
+                            } catch (_: androidx.credentials.exceptions.GetCredentialException) {
+                                snackbar.showSnackbar("Google sign-in failed. Check your connection and Google account, then try again.")
+                            }
+                        }
+                    })
                 else when (destination) {
                     WELCOME -> WelcomeScreen(
                         onStudent = {
@@ -139,8 +156,10 @@ fun CanteenGoApp(model: CanteenViewModel) {
                             if (model.isOnline) route = accountHome() else connecting = true
                         }
                     )
+
                     HOME -> HomeScreen(
-                        studentName = if (model.isOnline) model.displayName.substringBefore(' ').ifBlank { model.username } else "Student",
+                        studentName = if (model.isOnline) model.displayName.substringBefore(' ')
+                            .ifBlank { model.username } else "Student",
                         foods = model.foods,
                         onCategory = { category = it; route = MENU.name },
                         onMenuClick = { route = MENU.name },
@@ -148,13 +167,28 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         onOrdersClick = { route = ORDERS.name },
                         onFoodClick = { foodId -> add(foodId) }
                     )
-                    MENU -> MenuScreen(category, onCategory = { category = it }, onAdd = add, menu = model.foods,
-                        onHomeClick = { route = HOME.name }, onCartClick = { route = CART.name },
+
+                    MENU -> MenuScreen(
+                        category,
+                        onCategory = { category = it },
+                        onAdd = add,
+                        menu = model.foods,
+                        onHomeClick = { route = HOME.name },
+                        onCartClick = { route = CART.name },
                         onOrdersClick = { route = ORDERS.name })
-                    CART -> CartScreen(model.cart, model.totalCentavos, model::changeQuantity, model::remove,
-                        browse, onCheckout = { route = CHECKOUT.name },
-                        onHomeClick = { route = HOME.name }, onMenuClick = browse,
-                        onCartClick = { route = CART.name }, onOrdersClick = { route = ORDERS.name })
+
+                    CART -> CartScreen(
+                        model.cart,
+                        model.totalCentavos,
+                        model::changeQuantity,
+                        model::remove,
+                        browse,
+                        onCheckout = { route = CHECKOUT.name },
+                        onHomeClick = { route = HOME.name },
+                        onMenuClick = browse,
+                        onCartClick = { route = CART.name },
+                        onOrdersClick = { route = ORDERS.name })
+
                     CHECKOUT -> CheckoutScreen(
                         cart = model.cart,
                         total = model.totalCentavos,
@@ -169,24 +203,42 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         onHomeClick = { route = HOME.name }, onMenuClick = browse,
                         onCartClick = { route = CART.name }, onOrdersClick = { route = ORDERS.name }
                     )
-                    ORDERS -> OrdersScreen(model.orders, selectedOrder ?: model.orders.firstOrNull()?.number,
-                        onSelect = { selectedOrder = it }, onBrowse = browse,
-                        onHomeClick = { route = HOME.name }, onMenuClick = browse,
-                        onCartClick = { route = CART.name }, onOrdersClick = { route = ORDERS.name })
+
+                    ORDERS -> OrdersScreen(
+                        model.orders,
+                        selectedOrder ?: model.orders.firstOrNull()?.number,
+                        onSelect = { selectedOrder = it },
+                        onBrowse = browse,
+                        onHomeClick = { route = HOME.name },
+                        onMenuClick = browse,
+                        onCartClick = { route = CART.name },
+                        onOrdersClick = { route = ORDERS.name })
+
                     STAFF -> StaffDashboardScreen(model.orders, model::advanceOrder)
-                    ADMIN -> AdminScreen(model.orders, model.report, model::loadReport, model::updateStock,
-                        onStaff = { route = STAFF.name }, foods = model.foods, isDemo = !model.isOnline)
+                    ADMIN -> AdminScreen(
+                        model.orders,
+                        model.report,
+                        model::loadReport,
+                        model::updateStock,
+                        onStaff = { route = STAFF.name },
+                        foods = model.foods,
+                        isDemo = !model.isOnline
+                    )
                 }
             }
         }
     }
+
     if (model.busy) Dialog(onDismissRequest = {}) {
         Surface(shape = MaterialTheme.shapes.large) {
-            Row(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 CircularProgressIndicator(Modifier.size(24.dp))
                 Text("Please wait…")
             }
         }
     }
 }
+
