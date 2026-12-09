@@ -24,6 +24,17 @@ class CanteenViewModel : ViewModel() {
         private set
     var username by mutableStateOf("")
         private set
+    var authError by mutableStateOf<String?>(null)
+        private set
+    var stalls by mutableStateOf<List<Stall>>(emptyList())
+        private set
+    var stallMenu by mutableStateOf<List<FoodItem>>(emptyList())
+        private set
+    var sellerOrders by mutableStateOf<List<Order>>(emptyList())
+        private set
+    var tabuanEnabled by mutableStateOf(false)
+        private set
+    val myStall: Stall? get() = stalls.firstOrNull { it.isOwner }
     var displayName by mutableStateOf("")
         private set
     var busy by mutableStateOf(false)
@@ -47,6 +58,8 @@ class CanteenViewModel : ViewModel() {
     val itemCount: Int get() = cart.sumOf { it.quantity }
 
     fun clearMessage() { message = null }
+    fun clearAuthError() { authError = null }
+    fun showAuthError(text: String) { authError = text; message = text }
 
     private fun clearServerSession() {
         report = ""
@@ -59,6 +72,12 @@ class CanteenViewModel : ViewModel() {
         role = "student"
         username = ""
         displayName = ""
+        stalls = emptyList()
+        stallMenu = emptyList()
+        sellerOrders = emptyList()
+        tabuanEnabled = false
+        activeStallId = null
+        authError = null
         cart = emptyList()
         orders = emptyList()
         foods = DemoMenu.foods
@@ -84,6 +103,7 @@ class CanteenViewModel : ViewModel() {
                     error is IOException -> "Cannot reach the server. Check its address and your connection, then retry."
                     else -> "Could not read the server response. Please try again."
                 }
+                if (session == null) authError = message
             } finally {
                 busy = false
             }
@@ -101,13 +121,17 @@ class CanteenViewModel : ViewModel() {
                 val appropriatePortal = if (signedIn.role == "student") "Customer Login" else "Admin Login"
                 throw ApiException(403, "Use $appropriatePortal for this account.")
             }
-            val pickupEnabled = client.securePickupEnabled()
+            val capabilities = client.capabilities()
             val menu = client.menu(signedIn.token)
             val savedOrders = client.orders(signedIn.token)
+            val savedStalls = if (capabilities.tabuan) client.stalls(signedIn.token) else emptyList()
             api = client
             pickupPin = null
             integrationOutput = ""
-            securePickupEnabled = pickupEnabled
+            securePickupEnabled = capabilities.securePickup
+            tabuanEnabled = capabilities.tabuan
+            stalls = savedStalls
+            authError = null
             session = signedIn
             isOnline = true
             role = signedIn.role
@@ -125,6 +149,7 @@ class CanteenViewModel : ViewModel() {
     }
 
     fun connect(address: String, name: String, password: String, register: Boolean, portal: LoginPortal? = null, onConnected: () -> Unit) {
+        clearAuthError()
         request {
             val client = CanteenApi(address)
             if (register && portal == LoginPortal.ADMIN) {
@@ -137,6 +162,8 @@ class CanteenViewModel : ViewModel() {
     }
 
     fun connectWithGoogle(idToken: String, portal: LoginPortal, onConnected: () -> Unit) {
+        if (portal != LoginPortal.CUSTOMER) { showAuthError("Use your username and password for Admin Login."); return }
+        clearAuthError()
         request {
             val client = CanteenApi(ServerConfig.BASE_URL)
             completeSignIn(client, client.googleLogin(idToken, portal), portal, onConnected)
@@ -169,6 +196,11 @@ class CanteenViewModel : ViewModel() {
             foods = menu
             orders = savedOrders
             if (savedOrders.none { it.number == pickupPin?.number && it.status == OrderStatus.READY }) pickupPin = null
+            if (tabuanEnabled) {
+                stalls = client.stalls(token)
+                myStall?.let { sellerOrders = client.stallOrders(token, it.id) }
+                activeStallId?.let { stallMenu = client.stallMenu(token, it) }
+            }
         }
     }
 
@@ -207,7 +239,12 @@ class CanteenViewModel : ViewModel() {
 
     fun add(foodId: String) {
         if (busy) return
-        val food = foods.find { it.id == foodId } ?: return
+        val food = (foods + stallMenu).find { it.id == foodId } ?: return
+        if (food.stock == 0) { message = "This item is sold out."; return }
+        if (cart.isNotEmpty() && cart.first().food.stallId != food.stallId) {
+            message = "Checkout or clear your current cart before ordering from another stall."
+            return
+        }
         if (cart.none { it.food.id == foodId }) cart = cart + CartItem(food, 1)
         else changeQuantity(foodId, 1)
     }
@@ -256,6 +293,74 @@ class CanteenViewModel : ViewModel() {
         }
     }
 
+    private var activeStallId: String? = null
+
+    fun openStall(id: String, onLoaded: () -> Unit) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        if (!tabuanEnabled) { message = "Tabuan is not currently available."; return }
+        request {
+            val menu = client.stallMenu(token, id)
+            activeStallId = id
+            stallMenu = menu
+            onLoaded()
+        }
+    }
+
+    fun openSeller(onLoaded: () -> Unit) {
+        val seller = myStall ?: return
+        val client = api ?: return
+        val token = session?.token ?: return
+        request {
+            activeStallId = seller.id
+            stallMenu = client.stallMenu(token, seller.id)
+            sellerOrders = client.stallOrders(token, seller.id)
+            onLoaded()
+        }
+    }
+
+    fun registerStall(name: String, description: String, logo: String, menu: List<StallMenuDraft>, onDone: () -> Unit) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        request {
+            val created = try {
+                client.registerStall(token, name, description, logo, menu)
+            } catch (error: ApiException) {
+                if (error.status != 409) throw error
+                client.stalls(token).firstOrNull { it.isOwner } ?: throw error
+            }
+            stalls = client.stalls(token)
+            activeStallId = created.id
+            stallMenu = client.stallMenu(token, created.id)
+            sellerOrders = client.stallOrders(token, created.id)
+            onDone()
+        }
+    }
+
+    fun saveStallProfile(name: String, description: String, logo: String, active: Boolean) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        val seller = myStall ?: return
+        request {
+            val saved = client.saveStall(token, seller.id, name, description, logo, active)
+            stalls = stalls.map { if (it.id == saved.id) saved else it }
+            message = "Stall profile saved."
+        }
+    }
+
+    fun saveStallMenu(foodId: String?, item: StallMenuDraft, onDone: () -> Unit) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        val seller = myStall ?: return
+        request {
+            client.saveStallFood(token, seller.id, foodId, item)
+            activeStallId = seller.id
+            stallMenu = client.stallMenu(token, seller.id)
+            message = "Menu saved."
+            onDone()
+        }
+    }
+
     fun requestPickupPin(number: String) {
         val client = api ?: return
         val token = session?.token ?: return
@@ -270,6 +375,7 @@ class CanteenViewModel : ViewModel() {
         request {
             val updated = client.collect(token, number, pin, cashConfirmed)
             orders = orders.map { if (it.number == number) updated else it }
+            sellerOrders = sellerOrders.map { if (it.number == number) updated else it }
         }
     }
 
@@ -282,7 +388,7 @@ class CanteenViewModel : ViewModel() {
         }
         val client = api ?: return
         val token = session?.token ?: return
-        val next = orders.find { it.number == number }?.status?.next() ?: return
+        val next = (orders + sellerOrders).find { it.number == number }?.status?.next() ?: return
         if (securePickupEnabled && next == OrderStatus.COMPLETED) {
             message = "Enter the customer pickup PIN and confirm cash payment."
             return
@@ -290,6 +396,7 @@ class CanteenViewModel : ViewModel() {
         request {
             val updated = client.advance(token, number, next)
             orders = orders.map { if (it.number == number) updated else it }
+            sellerOrders = sellerOrders.map { if (it.number == number) updated else it }
         }
     }
 }

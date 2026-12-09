@@ -1,5 +1,49 @@
 # Technical integration and pickup setup
 
+## Tabuan stalls — local implementation (2026-12-08)
+
+New additive migration `002_tabuan_stalls` lives in backend/canteengo/stalls.py.
+It adds stalls, stall_foods, stall_orders and stall_food_images; it does not rewrite
+existing tables, prices, stock, accounts or orders. Startup only checks migrations.
+No migration has been applied to production.
+
+Local isolated sandbox: from backend run `.venv/Scripts/python.exe -m canteengo.sandbox init`,
+then use the existing sandbox server procedure. The initializer applies 001 and 002
+only to its explicit development.sqlite3 target. For an initialized local test file:
+`.venv/Scripts/python.exe -m canteengo.migrations --sqlite <test-file> --tabuan`.
+For a dedicated test PostgreSQL target, use `--test-postgres --tabuan` with private
+TEST_DATABASE_URL; never point tests at production. Review backup/restore and test
+PostgreSQL before any separately approved production migration.
+
+Activation requires BOTH CANTEENGO_TECHNICAL_FEATURES=1 and CANTEENGO_STALLS=1 after
+the migrations exist. Flags default off; do not enable stalls without secure PIN
+collection. No Render configuration/environment was changed in this work.
+
+Authenticated routes:
+- GET/POST /api/stalls; POST registers one owned stall per customer.
+- PATCH /api/stalls/{id}; owner/admin profile, logo and availability.
+- GET/POST /api/stalls/{id}/menu; owner/admin may add items.
+- PATCH /api/stalls/{id}/menu/{food_id}; owner/admin item price/stock/photo.
+- GET /api/stalls/{id}/orders; owner/admin only.
+- Existing order status and PIN/cash collection routes authorize the owning stall.
+  Canteen staff remains limited to canteen orders; admin can manage both.
+
+Android: TabuanScreen -> StallDetailsScreen or StallRegistrationScreen ->
+StallManagementScreen (Profile/Menu/Orders). New data/Stall.kt and StallImages.kt
+support typed data and bounded JPEG thumbnails; no camera permission/dependency.
+An empty backend produces an empty Tabuan list, not demo stalls. A cart can contain
+items from one seller only. Customers keep the existing order history/status/PIN UI.
+
+Google API restoration: app.py's Google handler matches origin/fellrose-api exactly;
+GoogleSignIn.kt is unchanged. Google is hidden on Admin Login. First-time customer
+creation, stable google_sub and display name follow the friend's implementation.
+Live Google OAuth configuration/account-picker completion still needs verification.
+
+Suggested eventual commit: feat: add owned Tabuan stalls and restore Google API.
+No commit, push, deployment or production migration was performed for this work.
+
+
+
 Integration branch: feature/secure-imports-pickup-pin. On 2026-12-08 the user authorized local integration with the API/UI changes merged into origin/main at bd02a3b. The earlier feature work was saved as local commit 41173e4. See SESSION_STATUS.md for final merge/verification state. Existing Render API, Neon data and private environment values remain untouched; no push or deployment is authorized.
 
 ## What changed

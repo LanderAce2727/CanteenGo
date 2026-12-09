@@ -1,5 +1,9 @@
 # Free CanteenGo hosting: Render + Neon
 
+For the existing service's stall registration rollout, follow [ENABLE_TABUAN.md](ENABLE_TABUAN.md).
+It includes the additive Neon SQL Editor migration, Render feature settings and phone checks.
+Do not recreate the service/database or enable flags before migration.
+
 Current status (2026-12-07): the existing Render API and Neon PostgreSQL are online
 according to the user's deployment evidence. Preserve them and their environment/data.
 New provider/import/PIN features are local branch changes, not deployed. Follow

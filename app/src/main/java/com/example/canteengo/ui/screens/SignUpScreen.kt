@@ -84,7 +84,7 @@ fun SignUpScreen(
 
         // LOGO
         Image(
-            painter = painterResource(id = R.drawable.canteengo_logo),
+            painter = painterResource(id = R.drawable.canteengo_brand_logo),
             contentDescription = "CanteenGo Logo",
             modifier = Modifier.size(150.dp)
         )

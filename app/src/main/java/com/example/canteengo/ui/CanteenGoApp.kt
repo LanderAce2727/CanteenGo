@@ -31,6 +31,7 @@ fun CanteenGoApp(model: CanteenViewModel) {
     var hadServerSession by rememberSaveable { mutableStateOf(false) }
     var category by rememberSaveable { mutableStateOf("All") }
     var selectedOrder by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedStallId by rememberSaveable { mutableStateOf<String?>(null) }
     val destination = AppDestination.valueOf(route)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -47,13 +48,15 @@ fun CanteenGoApp(model: CanteenViewModel) {
             if (connecting) connecting = false
             else route = when (destination) {
                 CHECKOUT -> CART.name
-                MENU, CART, ORDERS -> HOME.name
-                STAFF -> if (model.isOnline && model.role == "admin") ADMIN.name else WELCOME.name
-                else -> WELCOME.name
+                MENU, CART, ORDERS, TABUAN -> HOME.name
+                STALL_MENU, STALL_REGISTER, SELLER -> TABUAN.name
+                STAFF -> if (model.isOnline) accountHome() else WELCOME.name
+                else -> if (model.isOnline) accountHome() else WELCOME.name
             }
         }
     }
-    BackHandler(enabled = connecting || destination != WELCOME || model.busy, onBack = back)
+    // Back stays inside the authenticated flow; only sign-out/session expiry opens login.
+    BackHandler(enabled = model.isOnline || connecting || destination != WELCOME || model.busy, onBack = back)
     // Do not restore a server screen with local demo data after process death.
     LaunchedEffect(model.isOnline) {
         if (hadServerSession && !model.isOnline) {
@@ -88,7 +91,7 @@ fun CanteenGoApp(model: CanteenViewModel) {
                     )
                 },
                 navigationIcon = {
-                    if (destination == CHECKOUT || (destination == STAFF && model.role == "admin"))
+                    if (destination in listOf(CHECKOUT, TABUAN, STALL_MENU, STALL_REGISTER, SELLER) || (destination == STAFF && model.role == "admin"))
                         TextButton(onClick = back, enabled = !model.busy) { Text("Back") }
                 },
                 actions = {
@@ -118,7 +121,7 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         connecting = false
                         route = accountHome()
                     }
-                }, onBack = { connecting = false }, portal = loginPortal, onGoogle = {
+                }, onBack = { connecting = false }, portal = loginPortal, authError = model.authError, onGoogle = {
                     if (!googleConnecting && !model.busy) scope.launch {
                         googleConnecting = true
                         try {
@@ -129,17 +132,22 @@ fun CanteenGoApp(model: CanteenViewModel) {
                                 route = accountHome()
                             }
                         } catch (_: androidx.credentials.exceptions.GetCredentialCancellationException) {
-                            // User closed the account picker.
+                            model.showAuthError("Google sign-in did not complete. If you selected an account, ask the developer to check this APK's Android OAuth package and signing certificate.")
+                        } catch (_: androidx.credentials.exceptions.GetCredentialProviderConfigurationException) {
+                            model.showAuthError("Google sign-in provider is unavailable. Check that Google Play services is installed and enabled.")
+                        } catch (_: androidx.credentials.exceptions.NoCredentialException) {
+                            model.showAuthError("Google could not provide an account credential. Check your Google account and the app's OAuth configuration.")
                         } catch (_: androidx.credentials.exceptions.GetCredentialException) {
-                            snackbar.showSnackbar("Google sign-in failed. Check your connection and Google account, then try again.")
+                            model.showAuthError("Google could not finish account verification. Check your connection, Google Play services and the app's OAuth configuration.")
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
-                            snackbar.showSnackbar("Could not complete Google sign-in. Please try again.")
+                            model.showAuthError("Could not read the Google sign-in result. Please try again.")
                         } finally {
                             googleConnecting = false
                         }
-                    })
+                    }
+                })
                 else when (destination) {
                     WELCOME -> WelcomeScreen(
                         onStudent = {
@@ -153,14 +161,14 @@ fun CanteenGoApp(model: CanteenViewModel) {
                     )
 
                     HOME -> HomeScreen(
-                        studentName = if (model.isOnline) model.displayName.substringBefore(' ')
-                            .ifBlank { model.username } else "Student",
+                        studentName = if (model.isOnline) model.displayName.ifBlank { model.username } else "Student",
                         foods = model.foods,
                         onCategory = { category = it; route = MENU.name },
                         onMenuClick = { route = MENU.name },
                         onCartClick = { route = CART.name },
                         onOrdersClick = { route = ORDERS.name },
-                        onFoodClick = { foodId -> add(foodId) }
+                        onFoodClick = { foodId -> add(foodId) },
+                        onTaboanClick = { route = TABUAN.name; model.refresh() }
                     )
 
                     MENU -> MenuScreen(
@@ -204,6 +212,38 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         securePickupEnabled = model.securePickupEnabled,
                         onHomeClick = { route = HOME.name }, onMenuClick = browse,
                         onCartClick = { route = CART.name }, onOrdersClick = { route = ORDERS.name })
+                    TABUAN -> TabuanScreen(
+                        stalls = model.stalls.map { TabuanStall(it.id, it.name, it.description,
+                            imageRes = null, isApproved = it.active || it.isOwner, logoBase64 = it.logoBase64) },
+                        available = model.tabuanEnabled, hasOwnStall = model.myStall != null,
+                        onBackClick = { route = HOME.name },
+                        onStallClick = { id -> model.openStall(id) { selectedStallId = id; route = STALL_MENU.name } },
+                        onRegisterStallClick = {
+                            if (model.myStall == null) route = STALL_REGISTER.name
+                            else model.openSeller { route = SELLER.name }
+                        }
+                    )
+                    STALL_MENU -> {
+                        val stall = model.stalls.find { it.id == selectedStallId }
+                        if (stall != null) StallDetailsScreen(
+                            stallName = stall.name, stallDescription = stall.description,
+                            logoBase64 = stall.logoBase64, menu = model.stallMenu,
+                            onBackClick = { route = TABUAN.name }, onAddToCart = add,
+                            onHomeClick = { route = HOME.name }, onMenuClick = browse,
+                            onCartClick = { route = CART.name }
+                        )
+                    }
+                    STALL_REGISTER -> StallRegistrationScreen(
+                        onBackClick = { route = TABUAN.name }, busy = model.busy,
+                        onRegister = { name, description, logo, menu ->
+                            model.registerStall(name, description, logo, menu) { route = SELLER.name }
+                        }
+                    )
+                    SELLER -> model.myStall?.let { stall ->
+                        StallManagementScreen(stall, model.stallMenu, model.sellerOrders, model.busy,
+                            onSaveProfile = model::saveStallProfile, onSaveFood = model::saveStallMenu,
+                            onAdvance = model::advanceOrder, onCollect = model::collectOrder)
+                    }
                     STAFF -> StaffDashboardScreen(model.orders, model::advanceOrder,
                         securePickupEnabled = model.securePickupEnabled, onCollect = model::collectOrder)
                     ADMIN -> AdminScreen(model.orders, model.report, model::loadReport, model::updateStock,

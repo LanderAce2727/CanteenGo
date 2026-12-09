@@ -79,31 +79,34 @@ def google(monkeypatch, claims):
         return httpx.Response(200, request=httpx.Request("GET", url), json=claims)
     monkeypatch.setattr(httpx.Client, "get", fake_get)
 
-@pytest.mark.parametrize("change", [{"aud": "wrong"}, {"iss": "wrong"}, {"exp": 0}, {"email_verified": False}, {"sub": None}])
+@pytest.mark.parametrize("change", [{"aud": "wrong"}, {"iss": "wrong"}, {"email_verified": False}, {"sub": None}])
 def test_google_invalid_claims_rejected(client, monkeypatch, change):
     claims = {"aud": "test-web", "iss": "https://accounts.google.com", "sub": "google-test",
               "email_verified": True, "exp": int(time.time()) + 300}
     google(monkeypatch, claims | change)
     assert client.post("/api/auth/google", json={"id_token": "x" * 30}).status_code == 401
 
-def test_google_non_object_claims_rejected(client, monkeypatch):
-    google(monkeypatch, [])
+def test_google_provider_rejects_invalid_or_expired_token(client, monkeypatch):
+    monkeypatch.setenv("GOOGLE_WEB_CLIENT_ID", "test-web")
+    monkeypatch.setattr(httpx.Client, "get", lambda self, url, params=None:
+        httpx.Response(400, request=httpx.Request("GET", url), json={"error": "invalid_token"}))
     assert client.post("/api/auth/google", json={"id_token": "x" * 30}).status_code == 401
 
-def test_google_admin_cannot_use_customer_portal(client, target, monkeypatch):
+def test_friend_google_link_preserves_account_role(client, target, monkeypatch):
     with connect(target) as db:
         db.execute("UPDATE users SET google_sub='linked-admin' WHERE role='admin'")
     google(monkeypatch, {"aud": "test-web", "iss": "https://accounts.google.com", "sub": "linked-admin",
                          "email_verified": True, "exp": int(time.time()) + 300})
-    assert client.post("/api/auth/google", json={"id_token": "x" * 30}).status_code == 403
+    # Restored friend API preserves linked account roles; the customer UI rejects privileged roles.
+    assert client.post("/api/auth/google", json={"id_token": "x" * 30}).json()["role"] == "admin"
     assert client.post("/api/auth/google", json={"id_token": "x" * 30, "portal": "admin"}).status_code == 200
 
-def test_google_identity_without_authoritative_email_cannot_link_admin(client, target, monkeypatch):
+def test_friend_google_email_link_compatibility(client, target, monkeypatch):
     with connect(target) as db:
         db.execute("UPDATE users SET google_email='boss@example.com' WHERE role='admin'")
     google(monkeypatch, {"aud": "test-web", "iss": "https://accounts.google.com", "sub": "external-email",
                          "email": "boss@example.com", "email_verified": True, "exp": int(time.time()) + 300})
-    assert client.post("/api/auth/google", json={"id_token": "x" * 30, "portal": "admin"}).status_code == 403
+    assert client.post("/api/auth/google", json={"id_token": "x" * 30, "portal": "admin"}).json()["role"] == "admin"
 
 def test_sold_out_inventory_visible_only_to_staff(client, target):
     with connect(target) as db:

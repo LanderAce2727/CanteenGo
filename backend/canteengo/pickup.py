@@ -15,7 +15,7 @@ class Collection(BaseModel):
     pin: str = Field(pattern=r"^[0-9]{6}$")
     cash_confirmed: StrictBool
 
-def install_pickup(api, path, current_user, staff, order_json):
+def install_pickup(api, path, current_user, staff, order_json, authorize_order=None):
     @api.post("/api/orders/{number}/pickup-pin")
     def issue(number: str, user=Depends(current_user)):
         now = int(time.time())
@@ -41,7 +41,7 @@ def install_pickup(api, path, current_user, staff, order_json):
         return {"number": number, "pin": pin, "expires_at": now + PIN_TTL}
 
     @api.post("/api/orders/{number}/collect")
-    def collect(number: str, body: Collection, user=Depends(staff)):
+    def collect(number: str, body: Collection, user=Depends(current_user)):
         if not body.cash_confirmed:
             raise HTTPException(422, "Confirm receipt of cash before collection")
         now = int(time.time())
@@ -49,6 +49,10 @@ def install_pickup(api, path, current_user, staff, order_json):
         result = None
         with connect(path) as db:
             begin_order_write(db)
+            if authorize_order is not None:
+                authorize_order(db, user, number)
+            elif user["role"] not in ("staff", "admin"):
+                raise HTTPException(403, "Staff access required")
             order = db.execute("SELECT * FROM orders WHERE number=?", (number,)).fetchone()
             code = db.execute("SELECT * FROM pickup_codes WHERE order_number=?", (number,)).fetchone()
             if not order:

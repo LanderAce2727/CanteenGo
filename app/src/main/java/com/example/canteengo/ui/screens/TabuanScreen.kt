@@ -22,6 +22,7 @@ import androidx.compose.ui.res.painterResource
 import com.example.canteengo.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,8 +52,9 @@ data class TabuanStall(
     val id: String,
     val name: String,
     val description: String,
-    val imageRes: Int,
-    val isApproved: Boolean = true
+    val imageRes: Int? = null,
+    val isApproved: Boolean = true,
+    val logoBase64: String = ""
 )
 
 private val demoStalls get() = listOf(
@@ -66,10 +68,12 @@ private val demoStalls get() = listOf(
 
 @Composable
 fun TabuanScreen(
-    stalls: List<TabuanStall> = demoStalls,
+    stalls: List<TabuanStall> = emptyList(),
     onBackClick: () -> Unit = {},
     onStallClick: (String) -> Unit = {},
-    onRegisterStallClick: () -> Unit = {}
+    onRegisterStallClick: () -> Unit = {},
+    available: Boolean = true,
+    hasOwnStall: Boolean = false
 ) {
     val approvedStalls = stalls.filter { it.isApproved }
 
@@ -95,10 +99,14 @@ fun TabuanScreen(
 
             Text(
                 text = "TABUAN",
+                modifier = Modifier.weight(1f),
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = TabuanBrown
             )
+            IconButton(onClick = onRegisterStallClick, enabled = available) {
+                Icon(Icons.Outlined.Add, contentDescription = if (hasOwnStall) "Manage your stall" else "Register new stall", tint = TabuanOrange)
+            }
         }
 
         // Scrollable content
@@ -155,7 +163,7 @@ fun TabuanScreen(
                             Spacer(modifier = Modifier.height(5.dp))
 
                             Text(
-                                text = "Approved seller stalls will appear here.",
+                                text = if (available) "Registered seller stalls will appear here." else "Tabuan is temporarily unavailable. Please try again later.",
                                 fontSize = 13.sp,
                                 color = TabuanMutedBrown
                             )
@@ -188,13 +196,13 @@ fun TabuanScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // Seller's uploaded stall photo
-                            Image(
-                                painter = painterResource(id = stall.imageRes),
+                            StallImage(
+                                image = stall.logoBase64,
+                                resource = stall.imageRes,
                                 contentDescription = "${stall.name} photo",
                                 modifier = Modifier
                                     .size(76.dp)
                                     .clip(RoundedCornerShape(14.dp)),
-                                contentScale = ContentScale.Crop
                             )
 
                             Column(
@@ -273,6 +281,7 @@ fun TabuanScreen(
 
                         Button(
                             onClick = onRegisterStallClick,
+                            enabled = available,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -284,7 +293,7 @@ fun TabuanScreen(
                                 horizontalArrangement = Arrangement.Center
                             ) {
                                 Text(
-                                    text = "Register Your Stall",
+                                    text = if (hasOwnStall) "Manage Your Stall" else "Register Your Stall",
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White
                                 )
@@ -309,6 +318,6 @@ fun TabuanScreen(
 @Composable
 fun TabuanScreenPreview() {
     MaterialTheme {
-        TabuanScreen()
+        TabuanScreen(stalls = demoStalls)
     }
 }

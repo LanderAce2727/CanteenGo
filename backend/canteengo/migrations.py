@@ -61,18 +61,45 @@ def require_schema(path):
         if not row:
             raise RuntimeError("Technical migration 001 is required before enabling features")
 
+def postgres_sql(tabuan=False):
+    """Render an additive, atomic script without reading credentials or connecting."""
+    parts = [
+        "-- CanteenGo additive migrations. Select the intended Neon branch/database first.",
+        "-- Existing public tables users, foods and orders must already exist.",
+        "BEGIN;",
+        "SELECT pg_advisory_xact_lock(731204313);",
+        "LOCK TABLE orders, foods IN SHARE ROW EXCLUSIVE MODE;",
+        SCHEMA.strip(),
+        f"INSERT INTO technical_migrations(version) VALUES ('{VERSION}') ON CONFLICT(version) DO NOTHING;",
+    ]
+    if tabuan:
+        from .stalls import SCHEMA as stall_schema, VERSION as stall_version
+        parts.extend([stall_schema.strip(),
+                      f"INSERT INTO technical_migrations(version) VALUES ('{stall_version}') ON CONFLICT(version) DO NOTHING;"])
+    parts.append("COMMIT;")
+    return "\n\n".join(parts) + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description="Apply additive migration to an explicitly selected database")
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument("--sqlite", help="Existing local SQLite database")
     choice.add_argument("--test-postgres", action="store_true", help="Use TEST_DATABASE_URL only")
+    choice.add_argument("--print-postgres-sql", action="store_true", help="Print SQL for Neon SQL Editor; never connect")
+    parser.add_argument("--tabuan", action="store_true", help="Also apply additive stall ownership tables")
     args = parser.parse_args()
+    if args.print_postgres_sql:
+        print(postgres_sql(args.tabuan), end="")
+        return
     target = os.environ.get("TEST_DATABASE_URL") if args.test_postgres else args.sqlite
     if not target or (args.test_postgres and not is_postgres(target)):
         parser.error("An explicit dedicated test database is required")
     if args.sqlite and not Path(target).is_file():
         parser.error("Initialize the local database first")
     migrate(target)
+    if args.tabuan:
+        from .stalls import migrate_stalls
+        migrate_stalls(target)
     print("Additive migration applied")
 
 if __name__ == "__main__":

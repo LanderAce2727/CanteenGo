@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.canteengo.R
+import com.example.canteengo.data.FoodItem
+import com.example.canteengo.data.DemoMenu
+import com.example.canteengo.data.php
 
 private val StallPeach = Color(0xFFFFF0DC)
 private val StallOrange = Color(0xFFE87524)
@@ -84,12 +87,16 @@ fun StallDetailsScreen(
     onAddToCart: (String) -> Unit = {},
     onHomeClick: () -> Unit = {},
     onMenuClick: () -> Unit = {},
-    onCartClick: () -> Unit = {}
+    onCartClick: () -> Unit = {},
+    stallName: String = "",
+    stallDescription: String = "",
+    logoBase64: String = "",
+    menu: List<FoodItem> = emptyList()
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
-    val categories = listOf("All", "Meals", "Drinks")
+    val categories = listOf("All") + menu.map { it.category }.distinct()
 
-    val filteredProducts = sampleStallProducts.filter {
+    val filteredProducts = menu.filter {
         selectedCategory == "All" || it.category == selectedCategory
     }
 
@@ -204,14 +211,13 @@ fun StallDetailsScreen(
 
             // STALL PHOTO
             item {
-                Image(
-                    painter = painterResource(R.drawable.sample_stall),
-                    contentDescription = "Sample Food Stall",
+                StallImage(
+                    image = logoBase64,
+                    contentDescription = stallName,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(190.dp)
                         .clip(RoundedCornerShape(20.dp)),
-                    contentScale = ContentScale.Crop
                 )
             }
 
@@ -224,7 +230,7 @@ fun StallDetailsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            "Yoki Bake",
+                            stallName,
                             fontSize = 23.sp,
                             fontWeight = FontWeight.Bold,
                             color = StallBrown,
@@ -250,7 +256,7 @@ fun StallDetailsScreen(
                     }
 
                     Text(
-                        "Delicious meals and snacks",
+                        stallDescription,
                         fontSize = 14.sp,
                         color = StallMuted
                     )
@@ -264,8 +270,8 @@ fun StallDetailsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     categories.forEach { category ->
-                        val count = if (category == "All") sampleStallProducts.size
-                        else sampleStallProducts.count { it.category == category }
+                        val count = if (category == "All") menu.size
+                        else menu.count { it.category == category }
                         FilterChip(
                             selected = selectedCategory == category,
                             onClick = { selectedCategory = category },
@@ -290,6 +296,7 @@ fun StallDetailsScreen(
             }
 
 
+            if (filteredProducts.isEmpty()) item { Text("No available menu items yet.", color = StallMuted) }
             // PRODUCTS
             items(filteredProducts, key = { it.id }) { product ->
 
@@ -308,13 +315,13 @@ fun StallDetailsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
 
-                        Image(
-                            painter = painterResource(product.imageRes),
+                        StallImage(
+                            image = product.imageBase64,
+                            resource = product.imageRes,
                             contentDescription = product.name,
                             modifier = Modifier
                                 .size(88.dp)
                                 .clip(RoundedCornerShape(14.dp)),
-                            contentScale = ContentScale.Crop
                         )
 
                         Column(
@@ -350,14 +357,15 @@ fun StallDetailsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "₱%.2f".format(product.price),
+                                    php(product.priceCentavos),
                                     color = StallOrange,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp
                                 )
 
                                 Button(
-                                    onClick = { onAddToCart(product.name) },
+                                    onClick = { onAddToCart(product.id) },
+                                    enabled = product.stock != 0,
                                     modifier = Modifier.height(34.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp),
                                     colors = ButtonDefaults.buttonColors(
@@ -392,5 +400,5 @@ fun StallDetailsScreen(
 )
 @Composable
 private fun StallDetailsScreenPreview() {
-    StallDetailsScreen()
+    StallDetailsScreen(stallName = "Sample stall", stallDescription = "Preview menu", menu = DemoMenu.foods.take(3))
 }

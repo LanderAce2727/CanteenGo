@@ -1,5 +1,79 @@
 # Technical verification — 2026-12-08 integration
 
+## Logo and migration rollout checks — 2026-12-09
+
+- :app:assembleDebug :app:testDebugUnitTest --console=plain: build succeeded;
+  5 passed, 0 skipped, 0 failed.
+- Gradle sync succeeded. WelcomeScreenPreview and LoginScreenPreview rendered
+  with the supplied new artwork. Initial previews needed sync to recognize the
+  generated resource; they succeeded after sync.
+- backend: .venv/Scripts/python.exe -m pytest tests/test_migration_sql.py tests/test_stalls.py -q:
+  24 passed, 1 existing warning in 19.92s, exit 0.
+- Three new tests verify canonical SQL/file equality and no destructive statements,
+  offline CLI output despite unusable configured URLs (no secret leakage), and
+  repeated additive migration with unchanged menu and no seeded stalls.
+- The first icon build failed because literal colors were used in drawable-reference
+  attributes. Color resources corrected it before the passing build.
+
+The prior full suite remains 162 passed/39 skipped; it was not rerun after these
+three new cases. New SQL was not executed against Neon. PostgreSQL migration,
+launcher rendering on an actual phone, and hosted registration remain pending
+the explicit rollout in ENABLE_TABUAN.md. No production mutation or deployment.
+
+
+
+## Combined PR #3 and local feature verification — 2026-12-09
+
+Local main fast-forwarded to 5bf8acc, then preserved local feature work reapplied.
+Resolved Android/backend conflicts and fixed the missing Google callback brace.
+The unmodified PR #3 Android checkout failed at CanteenGoApp.kt:142; that failure
+was reproduced separately before integration and is corrected in the local result.
+
+| Executed check | Actual result |
+| --- | --- |
+| Android Studio Gradle :app:assembleDebug :app:testDebugUnitTest --console=plain | Build finished successfully; 5 passed, 0 skipped, 0 failed |
+| backend: .venv/Scripts/python.exe -m pytest tests -q | 162 passed, 39 skipped, 1 existing warning in 225.66s; exit 0 |
+| Google API handler versus pre-integration local version | Identical |
+| Conflict-marker and unmerged-index checks | No unresolved conflicts |
+
+PostgreSQL cases skipped because no dedicated test target was configured.
+No production database tests/writes, deployment or environment changes performed.
+Earlier separate PR review Google tests: 10 passed, 2 skipped, 84 deselected (22.49s).
+User has confirmed customer Google login after adding the correct Android OAuth
+signing fingerprint; the newly combined APK/Back/stall journeys still need phone
+verification. Existing migration 002 and feature activation remain separate rollout
+steps. No commit or push performed; safety stash retained.
+
+
+
+## Latest Tabuan verification — 2026-12-08
+
+- Full backend: `backend/.venv/Scripts/python.exe -m pytest tests -q`:
+  **162 passed, 39 skipped, 1 existing warning in 267.02s**. Exit 0.
+- Android Studio Gradle `:app:assembleDebug :app:testDebugUnitTest --console=plain`:
+  **Build finished successfully; 5 passed, 0 skipped, 0 failed**.
+- Google handler compared exactly with origin/fellrose-api after restoration.
+  Android GoogleSignIn.kt was not edited.
+- test_stalls.py adds 21 cases: owner registration/roles, duplicate ownership,
+  validation/atomic rejection, authorization, per-stall menus, profile/item ownership,
+  closed stalls, mixed carts, owner preparation and PIN/cash collection, customer
+  history, foreign/canteen operator rejection, stock/price checks, thumbnail rejection,
+  and stable Google customer identity/history with mocked Google responses.
+
+Earlier test_merge_security Google expiry/non-object/portal/email-link expectations
+were revised to the friend's restored handler contract at the user's request.
+Do not claim those superseded server hardening checks remain implemented.
+Tokeninfo rejection, audience/issuer/verified-email/subject and existing Google
+compatibility are covered without real sign-in tokens.
+
+All new database tests used temporary SQLite files. Dedicated PostgreSQL tests
+remain skipped. Production health/OpenAPI reads confirmed the existing service and
+Google route only; no authentication request or production write was made.
+Phone Google completion, stall photo/gallery behavior, window/keyboard layout,
+PostgreSQL migration/concurrency and production activation remain unverified.
+
+
+
 Source histories: feature checkpoint 41173e4 plus origin/main bd02a3b.
 All database tests use synthetic, isolated SQLite targets; no production writes.
 

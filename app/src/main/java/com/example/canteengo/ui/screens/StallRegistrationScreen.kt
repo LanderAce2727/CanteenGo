@@ -31,6 +31,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.canteengo.data.StallMenuDraft
+import com.example.canteengo.data.menuPriceCentavos
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 private val RegisterPeach = Color(0xFFFFF0DC)
 private val RegisterOrange = Color(0xFFE87524)
@@ -42,13 +46,16 @@ private val RegisterLightPeach = Color(0xFFFFE2C2)
 private data class RegistrationProduct(
     val name: String = "",
     val price: String = "",
-    val image: Uri? = null
+    val image: Uri? = null,
+    val stock: String = "0"
 )
 
 @Composable
 fun StallRegistrationScreen(
     onBackClick: () -> Unit = {},
-    onSubmitClick: () -> Unit = {}
+    onSubmitClick: () -> Unit = {},
+    busy: Boolean = false,
+    onRegister: (String, String, String, List<StallMenuDraft>) -> Unit = { _, _, _, _ -> }
 ) {
     var stallName by remember { mutableStateOf("") }
     var stallDescription by remember { mutableStateOf("") }
@@ -62,7 +69,10 @@ fun StallRegistrationScreen(
         mutableStateOf(listOf(RegistrationProduct()))
     }
 
-    var showSubmitted by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var preparing by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
 
     val stallImagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
@@ -171,6 +181,7 @@ fun StallRegistrationScreen(
                                     it[index] = product.copy(price = value)
                                 }
                             },
+                            onStockChange = { value -> foods = foods.toMutableList().also { it[index] = product.copy(stock = value) } },
                             onImageChange = { uri ->
                                 foods = foods.toMutableList().also {
                                     it[index] = product.copy(image = uri)
@@ -222,6 +233,7 @@ fun StallRegistrationScreen(
                                     it[index] = product.copy(price = value)
                                 }
                             },
+                            onStockChange = { value -> drinks = drinks.toMutableList().also { it[index] = product.copy(stock = value) } },
                             onImageChange = { uri ->
                                 drinks = drinks.toMutableList().also {
                                     it[index] = product.copy(image = uri)
@@ -282,7 +294,7 @@ fun StallRegistrationScreen(
                                 color = RegisterBrown
                             )
                             Text(
-                                "Your stall will undergo admin review before appearing in TABOAN.",
+                                "Your registered stall will appear in Tabuan. Set available servings for your products, then manage preparation and pickup from your stall dashboard.",
                                 fontSize = 13.sp,
                                 color = RegisterMuted,
                                 lineHeight = 19.sp
@@ -295,8 +307,31 @@ fun StallRegistrationScreen(
             item {
                 Button(
                     onClick = {
-                        showSubmitted = true
-                        onSubmitClick()
+                        if (!preparing && !busy) scope.launch {
+                            preparing = true
+                            error = null
+                            try {
+                                val candidates = foods.map { it to "Meals" } + drinks.map { it to "Drinks" }
+                                val filled = candidates.filter { (item, _) ->
+                                    item.name.isNotBlank() || item.price.isNotBlank() || item.image != null
+                                }
+                                require(filled.size <= 30) { "Register up to 30 products, then add more from your menu." }
+                                val menu = filled.map { (item, category) ->
+                                    val price = menuPriceCentavos(item.price)
+                                        ?: throw IllegalArgumentException("Enter a price from ₱0.01 to ₱1,000 with at most two decimal places.")
+                                    val stock = item.stock.toIntOrNull()?.takeIf { it in 0..10000 }
+                                        ?: throw IllegalArgumentException("Enter available servings from 0 to 10000.")
+                                    require(item.name.isNotBlank()) { "Enter a product name." }
+                                    StallMenuDraft(item.name.trim(), "", category, price, stock,
+                                        stallPhotoBase64(context, item.image))
+                                }
+                                val logo = stallPhotoBase64(context, stallImage)
+                                onRegister(stallName.trim(), stallDescription.trim(), logo, menu)
+                                onSubmitClick()
+                            } catch (cancelled: CancellationException) { throw cancelled
+                            } catch (failure: Exception) { error = failure.message ?: "Could not prepare registration. Try another photo." }
+                            finally { preparing = false }
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -305,14 +340,7 @@ fun StallRegistrationScreen(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = RegisterOrange
                     ),
-                    enabled = stallName.isNotBlank() &&
-                            stallDescription.isNotBlank() &&
-                            stallImage != null &&
-                            (foods + drinks).any {
-                                it.name.isNotBlank() &&
-                                        it.price.toDoubleOrNull() != null &&
-                                        it.image != null
-                            }
+                    enabled = !busy && !preparing && stallName.isNotBlank() && stallName.length <= 80 && stallDescription.length <= 500
                 ) {
                     Text(
                         "Submit Registration",
@@ -321,9 +349,9 @@ fun StallRegistrationScreen(
                     )
                 }
 
-                if (showSubmitted) {
+                error?.let { message ->
                     Text(
-                        "Demo submission only. Backend integration is still needed.",
+                        message,
                         color = RegisterMuted,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 8.dp)
@@ -404,30 +432,7 @@ private fun UriImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop
 ) {
-    val context = LocalContext.current
-    val bitmap = remember(uri) {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val source = ImageDecoder.createSource(context.contentResolver, uri)
-                ImageDecoder.decodeBitmap(source)
-            } else {
-                context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    BitmapFactory.decodeStream(inputStream)
-                }
-            }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap.asImageBitmap(),
-            contentDescription = contentDescription,
-            modifier = modifier,
-            contentScale = contentScale
-        )
-    }
+    LocalStallImage(uri, contentDescription, modifier)
 }
 
 @Composable
@@ -484,6 +489,7 @@ private fun ProductEntry(
     onNameChange: (String) -> Unit,
     onPriceChange: (String) -> Unit,
     onImageChange: (Uri?) -> Unit,
+    onStockChange: (String) -> Unit,
     onRemove: () -> Unit,
     canRemove: Boolean
 ) {
@@ -552,6 +558,11 @@ private fun ProductEntry(
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp)
             )
+
+            OutlinedTextField(value = product.stock, onValueChange = { value ->
+                onStockChange(value.filter { it in '0'..'9' }.take(5))
+            }, label = { Text("Available servings (0–10000)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true, modifier = Modifier.fillMaxWidth())
 
             ImageUploadBox(
                 image = product.image,

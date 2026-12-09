@@ -21,7 +21,10 @@ data class FoodItem(
     val priceCentavos: Int,
     val emoji: String,
     val imageRes: Int? = foodImage(id),
-    val stock: Int? = null
+    val stock: Int? = null,
+    val stallId: String? = null,
+    val stallName: String? = null,
+    val imageBase64: String = ""
 )
 
 data class CartItem(val food: FoodItem, val quantity: Int) {

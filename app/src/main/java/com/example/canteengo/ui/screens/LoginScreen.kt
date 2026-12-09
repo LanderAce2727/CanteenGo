@@ -81,7 +81,7 @@ fun LoginScreen(
 
         // LOGO
         Image(
-            painter = painterResource(id = R.drawable.canteengo_logo),
+            painter = painterResource(id = R.drawable.canteengo_brand_logo),
             contentDescription = "CanteenGo Logo",
             modifier = Modifier.size(150.dp)
         )
@@ -226,6 +226,7 @@ fun LoginScreen(
                 }
 
 
+                if (portal == LoginPortal.CUSTOMER && onGoogle != null) {
                 Spacer(modifier = Modifier.height(15.dp))
 
                 // DIVIDER
@@ -252,8 +253,7 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // GOOGLE BUTTON (customer and admin portals)
-                if (onGoogle != null) {
+                // Customer Google sign-in.
                     OutlinedButton(
                         onClick = onGoogle,
                         enabled = !busy,

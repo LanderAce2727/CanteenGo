@@ -245,7 +245,7 @@ fun OrdersScreen(
                             onRequest = { onRequestPickupPin(selectedOrder.number) })
                     }
                     Text(
-                        "Pickup Name: ${selectedOrder.customer}",
+                        "Pickup: ${selectedOrder.items.firstOrNull()?.food?.stallName ?: "Canteen counter"}\nName: ${selectedOrder.customer}",
                         color = MutedBrown
                     )
 

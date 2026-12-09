@@ -1,6 +1,11 @@
 package com.example.canteengo.ui.screens
 
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.tooling.preview.Preview
@@ -14,9 +19,13 @@ fun ServerSignInScreen(
     onConnect: (String, String, Boolean) -> Unit,
     onBack: () -> Unit,
     portal: LoginPortal = LoginPortal.CUSTOMER,
-    onGoogle: () -> Unit = {}
+    onGoogle: () -> Unit = {},
+    authError: String? = null
 ) {
     var registering by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        authError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(16.dp)) }
+        Box(Modifier.weight(1f)) {
     if (registering && portal == LoginPortal.CUSTOMER) {
         SignUpScreen(
             onSignUp = { username, password -> onConnect(username, password, true) },
@@ -30,10 +39,12 @@ fun ServerSignInScreen(
             onLogin = { username, password -> onConnect(username, password, false) },
             onGuest = onBack,
             onSignUp = { if (!busy && portal == LoginPortal.CUSTOMER) registering = true },
-            onGoogle = onGoogle,
+            onGoogle = if (portal == LoginPortal.CUSTOMER) onGoogle else null,
             busy = busy,
             portal = portal
         )
+    }
+        }
     }
 }
 

@@ -58,7 +58,7 @@ fun WelcomeScreen(
             contentAlignment = Alignment.Center
         ) {
             Image(
-                painter = painterResource(id = R.drawable.canteengo_logo),
+                painter = painterResource(id = R.drawable.canteengo_brand_logo),
                 contentDescription = "CanteenGo Logo",
                 modifier = Modifier
                     .fillMaxWidth()

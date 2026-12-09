@@ -1,4 +1,88 @@
-# CanteenGo session handoff — updated 2026-12-08
+# CanteenGo session handoff — updated 2026-12-09
+
+## Latest — new logo and free-hosting Tabuan rollout
+
+Applied the supplied artwork from the user's Downloads PNG as the launcher icon
+and Welcome/customer/admin login/signup logo. Original artwork is checked in as
+app/branding/canteengo_logo.png.base64; the cacheable Gradle generateBrandLogo task
+produces a compact 512px PNG in generated resources. No machine-specific source
+path or library upgrade. Existing toolbar wordmark/design is preserved.
+
+Stall registration remains blocked ONLINE until the user publishes the code,
+applies additive migrations 001/002 and enables BOTH technical/stall flags.
+Prepared backend/migrations/enable_tabuan_postgres.sql and docs/ENABLE_TABUAN.md
+for the EXISTING Neon SQL Editor and Render Free service. The migration CLI has
+--print-postgres-sql --tabuan, which never reads credentials or connects.
+Do not automatically run against production, reset data, create replacement services,
+enable flags before migration, or assume a paid Render shell exists.
+
+Verification: Android assembleDebug/testDebugUnitTest passed (5 tests), Gradle sync
+passed, and Welcome/customer Login previews rendered with the new logo after sync.
+Targeted migration/stall tests: 24 passed, 1 existing warning in 19.92s.
+The prior full 162-pass/39-skip run predates these 3 new migration tests; do not
+describe it as a newly executed 165-pass suite. PostgreSQL/phone rollout still pending.
+First logo build found a color-reference linking issue; fixed before passing build.
+No commit/push, deployment, production DB write or environment change performed.
+
+
+## Latest integration — 2026-12-09
+
+GitHub PR #3 merged to main as 5bf8acc. Its published Android code failed
+assembleDebug at CanteenGoApp.kt:142 due to a missing Google callback brace.
+Local main was fast-forwarded from cb24fbd to 5bf8acc. All existing staged feature
+work was backed up in the named Git stash "CanteenGo safety backup before PR3
+integration 2026-12-09", then reapplied. The backup is retained; do not apply it again.
+
+Resolved CanteenGoApp.kt and backend/canteengo/app.py through IDE file tools.
+Preserved collaborator wordmark, banner removal, inventory design, Orders tabs,
+and public home/privacy pages. Preserved local Tabuan routes/ownership, full Google
+display name, visible login errors, signed imports/PIN controls and authenticated
+Back navigation. Repaired the missing callback brace. The Google API handler is
+unchanged from the pre-integration local version requested by the user.
+
+Android assembleDebug/testDebugUnitTest passed after integration: 5 passed.
+Full backend regression passed: 162 passed, 39 PostgreSQL skipped, one existing
+warning in 225.66s (exit 0). New features still need dedicated PostgreSQL and phone
+verification; this is not evidence of production activation.
+No commit, push, production migration, environment change or deployment performed.
+The temporary PR review worktree was removed. Local feature rollout remains pending.
+
+
+
+## Latest work — Google restoration and live Tabuan flows (2026-12-08)
+
+User explicitly requested restoring the friend's Google API. The Google route in
+backend/canteengo/app.py now exactly matches origin/fellrose-api. Android's
+data/GoogleSignIn.kt was left unchanged. Earlier strengthened Google claim/portal
+checks described below are superseded by this restoration. Google is hidden on
+Admin Login; existing customer Google identity/display-name behavior is retained.
+User subsequently confirmed Google customer login succeeds after creating an
+Android OAuth client matching this computer's debug signing SHA-1. This is user
+device confirmation; order-history/relogin verification remains pending. No Render
+redeployment was needed for the OAuth console change.
+
+Phone Back navigation was updated in ui/CanteenGoApp.kt: authenticated customers,
+staff and admins remain at their role dashboard instead of returning to Welcome.
+Inner pages retain their normal back destinations. Sign-out and session expiration
+still clear the session and allow login. Android debug build and all 5 unit tests
+passed after this change; phone Back/gesture verification is pending. Install the
+updated APK; no backend redeploy is required for this navigation-only change.
+
+Added real stall registration/profile/logo, owner menu/stock editing, isolated stall
+menus and owner order management. No default stalls are seeded. Ownership does not
+grant staff/admin roles. Canteen staff cannot operate another stall's orders.
+Checkout permits one seller, uses server prices/stock, and customer history includes
+stall orders. Collection requires secure PIN and confirmed cash payment.
+
+Current branch main; this feature work is uncommitted. No push, deployment or
+production database changes performed. Tests: 162 passed, 39 PostgreSQL skipped,
+one existing warning (267.02s). Android assembleDebug succeeded; 5 unit tests passed.
+Read TECHNICAL_SETUP.md before activation: explicit additive migration 002 and
+CANTEENGO_STALLS=1 are required, alongside secure technical features. Production
+health was read-only checked and still reports secure_pickup=false; new stalls
+are not live. Dedicated PostgreSQL and phone testing remain pending.
+
+
 
 ## Latest authorized integration
 

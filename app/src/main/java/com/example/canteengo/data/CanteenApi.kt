@@ -85,6 +85,11 @@ class CanteenApi(address: String) {
         return ServerSession(json.getString("access_token"), json.getString("username"), json.getString("role"))
     }
 
+    suspend fun capabilities(): ServerCapabilities {
+        val health = JSONObject(request("GET", "/api/health"))
+        return ServerCapabilities(health.optBoolean("secure_pickup", false), health.optBoolean("tabuan", false))
+    }
+
     suspend fun securePickupEnabled(): Boolean =
         JSONObject(request("GET", "/api/health")).optBoolean("secure_pickup", false)
 
@@ -148,6 +153,44 @@ class CanteenApi(address: String) {
         return request("GET", "/api/reports/daily?day=$day&format=$format", token)
     }
 
+    suspend fun stalls(token: String): List<Stall> {
+        val array = JSONArray(request("GET", "/api/stalls", token))
+        return List(array.length()) { stall(array.getJSONObject(it)) }
+    }
+
+    suspend fun stallMenu(token: String, id: String): List<FoodItem> {
+        val array = JSONArray(request("GET", "/api/stalls/$id/menu", token))
+        return List(array.length()) { food(array.getJSONObject(it)) }
+    }
+
+    suspend fun stallOrders(token: String, id: String): List<Order> {
+        val array = JSONArray(request("GET", "/api/stalls/$id/orders", token))
+        return List(array.length()) { order(array.getJSONObject(it)) }
+    }
+
+    private fun menuBody(item: StallMenuDraft) = JSONObject()
+        .put("name", item.name).put("description", item.description).put("category", item.category)
+        .put("price_centavos", item.priceCentavos).put("stock", item.stock).put("image_base64", item.imageBase64)
+
+    suspend fun registerStall(token: String, name: String, description: String, logo: String, menu: List<StallMenuDraft>): Stall {
+        val items = JSONArray()
+        menu.forEach { items.put(menuBody(it)) }
+        return stall(JSONObject(request("POST", "/api/stalls", token, JSONObject()
+            .put("name", name).put("description", description).put("logo_base64", logo).put("menu", items))))
+    }
+
+    suspend fun saveStall(token: String, id: String, name: String, description: String, logo: String, active: Boolean): Stall =
+        stall(JSONObject(request("PATCH", "/api/stalls/$id", token, JSONObject()
+            .put("name", name).put("description", description).put("logo_base64", logo).put("active", active))))
+
+    suspend fun saveStallFood(token: String, stallId: String, foodId: String?, item: StallMenuDraft): FoodItem =
+        food(JSONObject(request(if (foodId == null) "POST" else "PATCH",
+            "/api/stalls/$stallId/menu" + (foodId?.let { "/$it" } ?: ""), token, menuBody(item))))
+
+    private fun stall(json: JSONObject) = Stall(json.getString("id"), json.getString("name"),
+        json.getString("description"), json.optString("logo_base64", ""),
+        json.optBoolean("active", true), json.optBoolean("is_owner", false))
+
     suspend fun updateStock(token: String, foodId: String, stock: Int) {
         request("PATCH", "/api/menu/$foodId/stock", token, JSONObject().put("stock", stock))
     }
@@ -155,7 +198,10 @@ class CanteenApi(address: String) {
     private fun food(json: JSONObject) = FoodItem(
         json.getString("id"), json.getString("name"), json.getString("description"),
         json.getString("category"), json.getInt("price_centavos"), json.getString("emoji"),
-        stock = if (json.has("stock")) json.getInt("stock") else null
+        stock = if (json.has("stock")) json.getInt("stock") else null,
+        stallId = json.optString("stall_id").takeIf { it.isNotBlank() && it != "null" },
+        stallName = json.optString("stall_name").takeIf { it.isNotBlank() && it != "null" },
+        imageBase64 = json.optString("image_base64", "").let { if (it == "null") "" else it }
     )
 
     private fun order(json: JSONObject): Order {

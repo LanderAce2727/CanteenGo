@@ -1,5 +1,53 @@
 # CanteenGo technical implementation status — 2026-12-08
 
+## Logo and stall activation preparation — 2026-12-09
+
+New supplied artwork applied to launcher and authentication/Welcome screens.
+Android build, 5 unit tests and new-logo previews passed. Added a canonical,
+transactional PostgreSQL rollout SQL file and offline migration export command,
+plus explicit Neon/Render Free activation instructions. Focused migration/stall
+checks: 24 passed. R7/R8/R12/R15/R17 remain locally implemented with PostgreSQL and
+phone verification pending; no hosted stall completion or production migration
+is claimed. New logo work adds no academic compliance claim.
+
+
+
+## Integration update — 2026-12-09
+
+Local main now includes GitHub PR #3 (5bf8acc) plus the preserved local stall,
+Google-login UI and Back-navigation work. The PR's missing Google callback brace
+was fixed. Collaborator wordmark, inventory styling, public home/privacy pages and
+customer Orders tabs are retained. R8/R17 Android build and 5 unit tests passed.
+Backend regression passed: 162 passed, 39 PostgreSQL skipped, one existing warning
+in 225.66s. No new requirement is declared production-ready.
+Migration 002, dedicated PostgreSQL validation and authorized rollout remain pending.
+
+
+
+## Latest technical update — 2026-12-08 Tabuan
+
+Supersedes local-only stall claims below: real customer-owned stall registration,
+profile/logo, menu/stock editing, isolated menu browsing and owner order dashboard
+are implemented locally, preserving the existing design. Existing customer history
+and statuses include stall orders; cash plus secure single-use PIN is required for
+collection. Roles do not escalate; owner/admin access is checked on the server.
+No seeded stalls or cross-seller carts. Feature activation/production rollout pending.
+
+R7/R8/R11/R12/R15/R16/R17 gained stall APIs, Android wiring, ownership/stock checks
+and 21 focused test cases. Full backend: 162 passed, 39 PostgreSQL skipped; Android
+build and 5 unit tests passed. R15 instructor substitution approval remains pending.
+No other R1–R18 status is upgraded to production completion by this local work.
+
+At the user's request, the friend's Google API handler from origin/fellrose-api was
+restored exactly; Android Google credential helper unchanged. Google hidden on Admin
+Login. Earlier stronger server Google checks are superseded; live customer Google
+sign-in remains unverified. Existing display-name/stable-identity behavior retained.
+Migration 002 adds stall mapping/profile/image tables only; explicit test execution,
+PostgreSQL staging validation and separate approval are required before production.
+No production data/environment changes, commit, push or deployment performed.
+
+
+
 Branch: feature/secure-imports-pickup-pin, from clean main at 86de496. Existing Render API and Neon PostgreSQL are reported online with prior deployment screenshots. No new live verification, production write or deployment was performed. Existing frontend designs are preserved.
 
 Original briefing/rating PDFs and Word documents were not found locally. IDs retain the preliminary mapping; this is not instructor compliance certification. QR-to-PIN substitution requires instructor approval, pending confirmation. Academic documentation and human evaluation are excluded.

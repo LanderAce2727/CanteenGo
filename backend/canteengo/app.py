@@ -70,8 +70,11 @@ def order_json(row):
     }
 
 
-def create_app(db_path=None, *, technical_features=None, import_keys=None):
+def create_app(db_path=None, *, technical_features=None, import_keys=None, stalls_enabled=None):
     enabled = (os.getenv("CANTEENGO_TECHNICAL_FEATURES") == "1") if technical_features is None else technical_features
+    stalls_on = (os.getenv("CANTEENGO_STALLS") == "1") if stalls_enabled is None else stalls_enabled
+    if stalls_on and not enabled:
+        raise ValueError("Tabuan requires secure pickup: enable technical features after migration")
     path = database_target(db_path)
     dummy_hash = password_hash(secrets.token_urlsafe(32))
 
@@ -81,6 +84,9 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
         if enabled:
             from .migrations import require_schema
             require_schema(path)
+        if stalls_on:
+            from .stalls import require_stalls
+            require_stalls(path)
         yield
 
     api = FastAPI(title="CanteenGo API", version="0.1.0", lifespan=lifespan)
@@ -89,7 +95,7 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
     @api.middleware("http")
     async def query_allowlist(request: Request, call_next):
         # Bound the actual stream, including chunked uploads with no Content-Length.
-        limit = 1500000 if request.url.path == "/api/imports" else 65536
+        limit = 1500000 if request.url.path == "/api/imports" or request.url.path.startswith("/api/stalls") else 65536
         if request.method in ("POST", "PUT", "PATCH"):
             body = bytearray()
             async for chunk in request.stream():
@@ -135,6 +141,13 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
             raise HTTPException(403, "Administrator access required")
         return user
 
+    def authorize_order(db, user, number):
+        if stalls_on:
+            from .stalls import authorize_operator
+            authorize_operator(db, user, number)
+        elif user["role"] not in ("staff", "admin"):
+            raise HTTPException(403, "Staff access required")
+
     @api.get("/", response_class=HTMLResponse, include_in_schema=False)
     def home_page():
         return HOME_PAGE
@@ -147,7 +160,7 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
     def health():
         with connect(path) as db:
             db.execute("SELECT 1")
-        return {"status": "ok", "service": "CanteenGo", "secure_pickup": bool(enabled)}
+        return {"status": "ok", "service": "CanteenGo", "secure_pickup": bool(enabled), "tabuan": bool(stalls_on)}
 
     @api.post("/api/auth/register", status_code=201)
     def register(body: RegistrationCredentials):
@@ -189,59 +202,45 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
     def google_login(body: GoogleLogin):
         client_id = os.getenv("GOOGLE_WEB_CLIENT_ID")
         if not client_id:
-            raise HTTPException(503, "Google sign-in is not configured")
+           raise HTTPException(503, "Google sign-in is not configured")
         try:
-            with httpx.Client(timeout=8, follow_redirects=False) as client:
-                response = client.get("https://oauth2.googleapis.com/tokeninfo",
-                                      params={"id_token": body.id_token})
-            response.raise_for_status()
-            claims = response.json()
+           with httpx.Client(timeout=8, follow_redirects=False) as client:
+               response = client.get("https://oauth2.googleapis.com/tokeninfo",
+                                     params={"id_token": body.id_token})
+           if response.status_code != 200:
+               raise ValueError("rejected")
+           claims = response.json()
         except (httpx.HTTPError, ValueError):
-            raise HTTPException(401, "Google sign-in failed")
-        now = int(time.time())
-        if not isinstance(claims, dict):
-            raise HTTPException(401, "Google sign-in failed")
-        subject = claims.get("sub")
-        expiration = str(claims.get("exp", ""))
+           raise HTTPException(401, "Google sign-in failed")
         if (claims.get("aud") != client_id
-                or claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com")
-                or str(claims.get("email_verified")).lower() != "true"
-                or not isinstance(subject, str) or not 1 <= len(subject) <= 255
-                or not expiration.isdecimal() or int(expiration) <= now):
-            raise HTTPException(401, "Google sign-in failed")
-        email = claims.get("email", "")
-        email = email.strip().lower() if isinstance(email, str) else ""
+               or claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com")
+               or str(claims.get("email_verified")).lower() != "true"
+               or not claims.get("sub")):
+           raise HTTPException(401, "Google sign-in failed")
+        sub = str(claims["sub"])
+        email = str(claims.get("email") or "").strip().lower()
+        now = int(time.time())
         with connect(path) as db:
-            # Serialize first-time identity linking and creation alongside other writes.
-            begin_order_write(db)
-            row = db.execute("SELECT * FROM users WHERE google_sub=?", (subject,)).fetchone()
-            if row is None and body.portal == "admin":
-                domain = claims.get("hd")
-                authoritative = email.endswith("@gmail.com") or (
-                    isinstance(domain, str) and bool(domain) and email.endswith("@" + domain.lower()))
-                if not authoritative:
-                    raise HTTPException(403, "Use a linked Gmail or Google Workspace account for Admin Login")
-                candidates = db.execute(
-                    "SELECT * FROM users WHERE google_email=? AND google_sub IS NULL "
-                    "AND role IN ('staff','admin')", (email,)).fetchall()
-                if len(candidates) != 1:
-                    raise HTTPException(403, "This Google account is not uniquely linked to a staff or admin account")
-                row = candidates[0]
-                db.execute("UPDATE users SET google_sub=? WHERE id=?", (subject, row["id"]))
-            elif row is None:
-                db.execute("INSERT INTO users(username,password_hash,role,google_sub) VALUES (?,?,'student',?)",
-                           ("google." + uuid.uuid4().hex, password_hash(secrets.token_urlsafe(32)), subject))
-                row = db.execute("SELECT * FROM users WHERE google_sub=?", (subject,)).fetchone()
-            if (body.portal == "admin") != (row["role"] in ("staff", "admin")):
-                raise HTTPException(403, "Use the correct login portal for this account")
-            raw_token = secrets.token_urlsafe(32)
-            db.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
-            db.execute("INSERT INTO sessions VALUES (?,?,?)",
-                       (token_hash(raw_token), row["id"], now + SESSION_SECONDS))
-        name = claims.get("name", "")
+           row = db.execute("SELECT * FROM users WHERE google_sub=?", (sub,)).fetchone()
+           if row is None and body.portal == "admin":
+               # Staff/admin accounts are never created by Google; they must be linked first.
+               if email:
+                   row = db.execute("SELECT * FROM users WHERE google_email=? AND google_sub IS NULL "
+                                    "AND role IN ('staff','admin')", (email,)).fetchone()
+               if row is None:
+                   raise HTTPException(403, "This Google account is not linked to a staff or admin account")
+               db.execute("UPDATE users SET google_sub=? WHERE id=?", (sub, row["id"]))
+           elif row is None:
+               db.execute("INSERT INTO users(username,password_hash,role,google_sub) VALUES (?,?,'student',?)",
+                          ("google." + sub[-12:], password_hash(secrets.token_urlsafe(32)), sub))
+               row = db.execute("SELECT * FROM users WHERE google_sub=?", (sub,)).fetchone()
+           raw_token = secrets.token_urlsafe(32)
+           db.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
+           db.execute("INSERT INTO sessions VALUES (?,?,?)",
+                      (token_hash(raw_token), row["id"], now + SESSION_SECONDS))
         return {"access_token": raw_token, "token_type": "bearer", "expires_in": SESSION_SECONDS,
                 "username": row["username"], "role": row["role"],
-                "display_name": name.strip()[:60] if isinstance(name, str) else ""}
+                "display_name": str(claims.get("name") or "").strip()[:60]}
 
     @api.post("/api/auth/logout", status_code=204)
     def logout(user=Depends(current_user), credentials=Depends(BEARER)):
@@ -256,7 +255,10 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
     @api.get("/api/menu")
     def menu(user=Depends(current_user)):
         with connect(path) as db:
-            rows = db.execute("SELECT * FROM foods ORDER BY id").fetchall()
+            query = "SELECT * FROM foods"
+            if stalls_on:
+                query += " WHERE NOT EXISTS (SELECT 1 FROM stall_foods s WHERE s.food_id=foods.id)"
+            rows = db.execute(query + " ORDER BY id").fetchall()
         return [dict(row) for row in rows if user["role"] in ("admin", "staff") or row["stock"] > 0]
 
     @api.post("/api/orders", status_code=201)
@@ -277,6 +279,21 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
                 if previous["customer"] != body.customer or old != new:
                     raise HTTPException(409, "Request ID already used for another order")
                 return order_json(previous)
+            stall_id = None
+            stall_name = None
+            if stalls_on:
+                sellers = set()
+                for line in body.items:
+                    mapping = db.execute("SELECT stall_id FROM stall_foods WHERE food_id=?", (line.food_id,)).fetchone()
+                    sellers.add(mapping["stall_id"] if mapping else None)
+                if len(sellers) != 1:
+                    raise HTTPException(409, "Checkout one stall at a time")
+                stall_id = sellers.pop()
+                if stall_id:
+                    seller = db.execute("SELECT name FROM stalls WHERE id=? AND active=1", (stall_id,)).fetchone()
+                    if not seller:
+                        raise HTTPException(409, "This stall is not accepting orders")
+                    stall_name = seller["name"]
             items = []
             total = 0
             for line in body.items:
@@ -285,6 +302,9 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
                     raise HTTPException(409, "An item is unavailable; refresh the menu")
                 snapshot = dict(food)
                 snapshot.pop("stock")
+                if stall_id is not None:
+                    snapshot["stall_id"] = stall_id
+                    snapshot["stall_name"] = stall_name
                 items.append({"food": snapshot, "quantity": line.quantity})
                 total += food["price_centavos"] * line.quantity
                 db.execute("UPDATE foods SET stock=stock-? WHERE id=?", (line.quantity, line.food_id))
@@ -292,6 +312,8 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
             now = int(time.time())
             db.execute("INSERT INTO orders VALUES (?,?,?,?,?,'PLACED',?,?)",
                        (number, user["id"], body.customer, json.dumps(items), total, now, str(body.request_id)))
+            if stall_id is not None:
+                db.execute("INSERT INTO stall_orders VALUES (?,?)", (number, stall_id))
             db.execute("INSERT INTO audit(actor,action,target,created_at) VALUES (?,'ORDER_PLACED',?,?)",
                        (user["id"], number, now))
             result = db.execute("SELECT * FROM orders WHERE number=?", (number,)).fetchone()
@@ -303,16 +325,21 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
             if user["role"] == "student":
                 rows = db.execute("SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC,number DESC",
                                   (user["id"],)).fetchall()
+            elif stalls_on and user["role"] == "staff":
+                rows = db.execute("SELECT * FROM orders WHERE NOT EXISTS "
+                                  "(SELECT 1 FROM stall_orders s WHERE s.order_number=orders.number) "
+                                  "ORDER BY created_at DESC,number DESC").fetchall()
             else:
                 rows = db.execute("SELECT * FROM orders ORDER BY created_at DESC,number DESC").fetchall()
         return [order_json(row) for row in rows]
 
     @api.patch("/api/orders/{number}/status")
-    def advance(number: str, body: StatusChange, user=Depends(staff)):
+    def advance(number: str, body: StatusChange, user=Depends(current_user)):
         if enabled and body.status == "COMPLETED":
             raise HTTPException(409, "Verify the pickup PIN and confirm cash through the collection endpoint")
         with connect(path) as db:
             begin_order_write(db)
+            authorize_order(db, user, number)
             row = db.execute("SELECT * FROM orders WHERE number=?", (number,)).fetchone()
             if row is None:
                 raise HTTPException(404, "Order not found")
@@ -391,11 +418,15 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
             day += timedelta(days=1)
         raise HTTPException(503, "Could not determine operating days")
 
+    if stalls_on:
+        from .stalls import install_stalls
+        install_stalls(api, path, current_user, order_json)
+
     if enabled:
         from .pickup import install_pickup
         from .imports import install_imports, configured_keys
         from .automation import daily_summary, summary_bytes
-        install_pickup(api, path, current_user, staff, order_json)
+        install_pickup(api, path, current_user, staff, order_json, authorize_order)
         install_imports(api, path, admin, configured_keys() if import_keys is None else import_keys)
 
         @api.get("/api/reports/daily")

@@ -20,7 +20,7 @@ def local_path(value):
 def create_dev_app():
     from .app import create_app
     target = local_path(os.environ.get("CANTEENGO_DEV_DB"))
-    return create_app(target, technical_features=True)
+    return create_app(target, technical_features=True, stalls_enabled=True)
 
 def main():
     parser = argparse.ArgumentParser(description="Initialize an isolated local sandbox or create its test users")
@@ -36,6 +36,8 @@ def main():
     if args.operation == "init":
         initialize(target)
         migrate(target)
+        from .stalls import migrate_stalls
+        migrate_stalls(target)
         print("Local development database ready")
         return
     if not Path(target).is_file() or not args.username:
