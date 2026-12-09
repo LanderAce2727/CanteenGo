@@ -14,7 +14,7 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import httpx
 
@@ -26,6 +26,40 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 BEARER = HTTPBearer(auto_error=False)
 SESSION_SECONDS = 8 * 60 * 60
 STATUSES = ["PLACED", "PREPARING", "READY", "COMPLETED"]
+
+HOME_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>CanteenGo</title>
+<style>body{font-family:sans-serif;max-width:640px;margin:40px auto;padding:0 20px;
+background:#FFF0DC;color:#60391F;line-height:1.6}a{color:#B95319}</style></head><body>
+<h1>CanteenGo</h1>
+<p>CanteenGo is a campus canteen pre-order app for Davao del Norte State College (DNSC).
+Students browse the menu, place an order and pay cash on pickup. Canteen staff prepare
+orders and administrators manage stock and reports.</p>
+<p>Students may sign in with a username and password or with Google. This is a student
+project for IT312 (Integrative Programming and Technologies).</p>
+<p><a href="/privacy">Privacy Policy</a></p></body></html>"""
+
+PRIVACY_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>CanteenGo Privacy Policy</title>
+<style>body{font-family:sans-serif;max-width:640px;margin:40px auto;padding:0 20px;
+background:#FFF0DC;color:#60391F;line-height:1.6}a{color:#B95319}</style></head><body>
+<h1>CanteenGo Privacy Policy</h1>
+<p>CanteenGo is a student project of Davao del Norte State College (DNSC).</p>
+<h2>What we access from your Google account</h2>
+<p>When you choose "Continue with Google", we receive your Google account identifier,
+your name and your email address, only to sign you in. Your name is shown inside the
+app. We store only the Google account identifier, to recognize you when you sign in again.
+We do not read your Gmail, contacts, files or any other Google data.</p>
+<h2>What else we store</h2>
+<p>Your username, a salted password hash (for password accounts), your orders, the pickup
+name you enter at checkout, and a log of order and stock actions.</p>
+<h2>How we use and share it</h2>
+<p>We use this data only to run the canteen ordering service. We do not sell it or share
+it with third parties, except the hosting and database providers that run the service.</p>
+<h2>Your choices</h2>
+<p>You may stop using the app at any time. To ask for your account to be removed, contact
+us at fellroseanquillano090@gmail.com</p>
+<p><a href="/">Back to CanteenGo</a></p></body></html>"""
 
 
 def order_json(row):
@@ -100,6 +134,14 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None):
         if user["role"] != "admin":
             raise HTTPException(403, "Administrator access required")
         return user
+
+    @api.get("/", response_class=HTMLResponse, include_in_schema=False)
+    def home_page():
+        return HOME_PAGE
+
+    @api.get("/privacy", response_class=HTMLResponse, include_in_schema=False)
+    def privacy_page():
+        return PRIVACY_PAGE
 
     @api.get("/api/health")
     def health():
