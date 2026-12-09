@@ -389,6 +389,25 @@ fun HomeScreen(
                 )
             )
 
+            NavigationBarItem(
+                selected = false,
+                onClick = onOrdersClick,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Outlined.ReceiptLong,
+                        contentDescription = "Orders"
+                    )
+                },
+                label = { Text("Orders") },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = Orange,
+                    selectedTextColor = Orange,
+                    indicatorColor = LightPeach,
+                    unselectedIconColor = MutedBrown,
+                    unselectedTextColor = MutedBrown
+                )
+            )
+
 
         }
     }
