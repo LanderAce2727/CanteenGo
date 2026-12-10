@@ -15,7 +15,7 @@ class Collection(BaseModel):
     pin: str = Field(pattern=r"^[0-9]{6}$")
     cash_confirmed: StrictBool
 
-def install_pickup(api, path, current_user, staff, order_json, authorize_order=None):
+def install_pickup(api, path, current_user, staff, order_json, authorize_order=None, event_callback=None):
     @api.post("/api/orders/{number}/pickup-pin")
     def issue(number: str, user=Depends(current_user)):
         now = int(time.time())
@@ -72,6 +72,8 @@ def install_pickup(api, path, current_user, staff, order_json, authorize_order=N
                 db.execute("UPDATE pickup_codes SET redeemed_at=?,paid_at=?,paid_by=? WHERE order_number=?",
                            (now, now, user["id"], number))
                 db.execute("UPDATE orders SET status='COMPLETED' WHERE number=?", (number,))
+                if event_callback is not None:
+                    event_callback(db, number, "COMPLETED")
                 db.execute("INSERT INTO audit(actor,action,target,created_at) VALUES (?,'CASH_PAID_AND_COLLECTED',?,?)",
                            (user["id"], number, now))
                 result = order_json(db.execute("SELECT * FROM orders WHERE number=?", (number,)).fetchone())

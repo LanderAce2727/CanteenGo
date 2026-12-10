@@ -66,16 +66,7 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
-            TextButton(onClick = onGuest, enabled = !busy) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = null,
-                    tint = DarkOrange,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text("Go back", color = DarkOrange, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
+
         }
         Spacer(modifier = Modifier.height(25.dp))
 

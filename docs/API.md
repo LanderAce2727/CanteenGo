@@ -1,4 +1,33 @@
-# CanteenGo API specification — first working version
+# CanteenGo API specification
+
+## Account workflows (migration 003, CANTEENGO_ACCOUNTS=1)
+
+These authorization rules supersede older table descriptions below. Staff order
+listing/preparation covers canteen orders only. Stall orders require ownership or
+explicit membership; global admin role alone does not grant stall management.
+GET /api/orders remains own history for customers; admin sees non-archived orders.
+
+| Method | Path | Role / behavior |
+| --- | --- | --- |
+| GET / PATCH | /api/profile | Customer's own profile; display_name required on PATCH, optional student_id/contact_email/phone/photo_base64; omitted fields preserved |
+| GET | /api/notifications | Customer's own latest order statuses and unread receipts |
+| POST | /api/notifications/read-all | Customer; mark current statuses read; 204 |
+| POST | /api/notifications/{number}/read | Customer owns order; body status; future status rejected; 204 |
+| GET / POST | /api/admin/staff | Admin list/create real staff; creation includes username/password/name/job_title/email/phone/active |
+| PATCH / DELETE | /api/admin/staff/{id} | Admin edit or deactivate/remove; sessions revoked when disabled |
+| DELETE | /api/admin/orders/{number} | Admin archives completed order from admin list; active order 409; history retained |
+| GET | /api/admin/report-orders | Admin full historical orders, including archived, for sales views |
+| GET / POST | /api/stalls/{id}/members | Owner only; grant body account=existing customer username or verified Google email |
+| DELETE | /api/stalls/{id}/members/{member_id} | Owner only; revoke access |
+
+Profile photos use bounded JPEG/PNG base64 validation. Contact email is editable and
+is never accepted as verified identity. Google email lookup is recorded only from
+successful Google authentication. Delegates stay customers and cannot share access.
+Stall responses include is_owner and can_manage separately. /api/health includes
+accounts. See CUSTOMER_STAFF_WORKFLOWS.md for activation and test limitations.
+
+## Existing API reference
+
 
 Interactive schemas and request examples are at GET /docs and GET /openapi.json.
 All /api endpoints return JSON unless the export format is CSV/XML.

@@ -42,7 +42,8 @@ fun MenuScreen(
     menu: List<FoodItem> = DemoMenu.foods,
     onHomeClick: () -> Unit = {},
     onCartClick: () -> Unit = {},
-    onOrdersClick: () -> Unit = {}
+    onOrdersClick: () -> Unit = {},
+    showBottomBar: Boolean = true
 ) {
     var query by rememberSaveable { mutableStateOf("") }
 
@@ -66,7 +67,7 @@ fun MenuScreen(
 
         // FIXED BOTTOM NAVIGATION - SAME AS HOMESCREEN
         bottomBar = {
-            NavigationBar(
+            if (showBottomBar) NavigationBar(
                 containerColor = MenuWhiteCream,
                 tonalElevation = 4.dp
             ) {

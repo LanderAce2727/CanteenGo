@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,7 +35,14 @@ fun StallManagementScreen(
     onSaveProfile: (String, String, String, Boolean) -> Unit,
     onSaveFood: (String?, StallMenuDraft, () -> Unit) -> Unit,
     onAdvance: (String) -> Unit,
-    onCollect: (String, String, Boolean) -> Unit
+    onCollect: (String, String, Boolean) -> Unit,
+    accessEnabled: Boolean = false,
+    members: List<com.example.canteengo.data.StallMember> = emptyList(),
+    onGrant: (String, () -> Unit) -> Unit = { _, _ -> },
+    onRevoke: (Long) -> Unit = {},
+    otherStalls: List<Stall> = emptyList(),
+    onSelectStall: (String) -> Unit = {},
+    onBrowseStalls: () -> Unit = {}
 ) {
     var tab by rememberSaveable(stall.id) { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<FoodItem?>(null) }
@@ -42,8 +50,18 @@ fun StallManagementScreen(
     Column(Modifier.fillMaxSize().background(SellerPeach)) {
         Text(stall.name, style = MaterialTheme.typography.headlineSmall, color = SellerBrown,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(if (stall.isOwner) "Stall owner" else "Authorized stall manager", color = SellerBrown)
+            TextButton(onClick = onBrowseStalls) { Text("Browse stalls") }
+        }
+        if (otherStalls.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            otherStalls.forEach { item ->
+                FilterChip(selected = item.id == stall.id, onClick = { onSelectStall(item.id) }, label = { Text(item.name) })
+                Spacer(Modifier.width(8.dp))
+            }
+        }
         TabRow(selectedTabIndex = tab, containerColor = SellerCream) {
-            listOf("Profile", "Menu", "Orders").forEachIndexed { index, label ->
+            (listOf("Profile", "Menu", "Orders") + if (stall.isOwner) listOf("Access") else emptyList()).forEachIndexed { index, label ->
                 Tab(selected = tab == index, onClick = { tab = index }, text = {
                     Text(if (index == 2) "$label (${orders.count { it.status != OrderStatus.COMPLETED }})" else label)
                 })
@@ -69,13 +87,49 @@ fun StallManagementScreen(
                         }
                     }
                 }
-                2 -> StaffDashboardScreen(orders, onAdvance, securePickupEnabled = true, onCollect = onCollect)
+                2 -> StaffDashboardScreen(orders, onAdvance, securePickupEnabled = true, onCollect = onCollect, ordersOnly = true)
+                3 -> StallAccessPanel(accessEnabled, members, onGrant, onRevoke)
             }
         }
     }
     if (adding || editing != null) StallMenuEditor(editing,
         onDismiss = { adding = false; editing = null },
         onSave = { item -> onSaveFood(editing?.id, item) { adding = false; editing = null } })
+}
+
+@Composable
+private fun StallAccessPanel(
+    enabled: Boolean, members: List<com.example.canteengo.data.StallMember>,
+    onGrant: (String, () -> Unit) -> Unit, onRevoke: (Long) -> Unit
+) {
+    var account by remember { mutableStateOf("") }
+    var removing by remember { mutableStateOf<com.example.canteengo.data.StallMember?>(null) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Management access", style = MaterialTheme.typography.titleLarge, color = SellerBrown)
+        Text("Add an existing customer's username or verified Google email. They can manage only this stall. Only you can grant or revoke access.")
+        if (!enabled) Text("Sharing is not enabled on the server yet.", color = MaterialTheme.colorScheme.error)
+        OutlinedTextField(account, { account = it }, singleLine = true,
+            label = { Text("Customer username or Google email") }, modifier = Modifier.fillMaxWidth())
+        Button(enabled = enabled && account.isNotBlank(), onClick = { onGrant(account.trim()) { account = "" } }) {
+            Text("Grant access")
+        }
+        if (members.isEmpty()) Text("No additional managers.")
+        members.forEach { member ->
+            Card(colors = CardDefaults.cardColors(containerColor = SellerCream)) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(member.username, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { removing = member }) { Text("Revoke") }
+                }
+            }
+        }
+    }
+    removing?.let { member ->
+        AlertDialog(onDismissRequest = { removing = null }, title = { Text("Revoke access?") },
+            text = { Text("${member.username} will no longer be able to manage this stall.") },
+            confirmButton = { TextButton(onClick = { onRevoke(member.id); removing = null }) { Text("Revoke") } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } })
+    }
 }
 
 @Composable

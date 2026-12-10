@@ -38,7 +38,7 @@ private val NotificationMutedBrown = Color(0xFF8A674F)
 private val NotificationCream = Color(0xFFFFFAF4)
 
 private data class NotificationData(
-    val id: Int,
+    val id: String,
     val title: String,
     val message: String,
     val time: String,
@@ -48,53 +48,21 @@ private data class NotificationData(
 
 @Composable
 fun NotificationsScreen(
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    orderNotifications: List<com.example.canteengo.data.OrderNotification> = emptyList(),
+    onMarkAllRead: () -> Unit = {},
+    onOpenOrder: (com.example.canteengo.data.OrderNotification) -> Unit = {},
+    available: Boolean = true
 ) {
     var selectedFilter by remember { mutableStateOf("All") }
 
-    val notifications = remember {
-        mutableStateListOf(
-            NotificationData(
-                1,
-                "Your order is ready!",
-                "Please proceed to the canteen to pick up your order.",
-                "5 minutes ago",
-                "Orders",
-                true
-            ),
-            NotificationData(
-                2,
-                "Order Confirmed",
-                "Your order #1025 has been confirmed and is being prepared.",
-                "20 minutes ago",
-                "Orders",
-                true
-            ),
-            NotificationData(
-                3,
-                "Order Completed",
-                "Your previous order has been successfully completed. Thank you!",
-                "Today, 10:30 AM",
-                "Orders",
-                false
-            ),
-            NotificationData(
-                4,
-                "Canteen Announcement",
-                "New snacks and drinks are now available on the menu!",
-                "Yesterday",
-                "Updates",
-                true
-            ),
-            NotificationData(
-                5,
-                "Menu Update",
-                "Check out the newly added meals available today.",
-                "Yesterday",
-                "Updates",
-                false
-            )
-        )
+    val notifications = orderNotifications.map { notice ->
+        val time = notice.createdAt?.let {
+            java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US).apply {
+                timeZone = java.util.TimeZone.getTimeZone("Asia/Manila")
+            }.format(java.util.Date(it * 1000))
+        } ?: "Current order status"
+        NotificationData(notice.id, notice.title, notice.message, time, "Orders", notice.unread)
     }
 
     val filteredNotifications = notifications.filter {
@@ -116,14 +84,6 @@ fun NotificationsScreen(
                 .padding(start = 12.dp, end = 20.dp, top = 8.dp, bottom = 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.Outlined.ArrowBack,
-                    contentDescription = "Back",
-                    tint = NotificationBrown
-                )
-            }
-
             Column(
                 modifier = Modifier.weight(1f)
             ) {
@@ -152,19 +112,8 @@ fun NotificationsScreen(
             )
         }
 
-        // Mark all as read
-        if (unreadCount > 0) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(
-                    onClick = {  }
-                ) {  }
-            }
-        }
+        if (!available) Text("Order notifications are currently unavailable. You can track your orders in Orders.",
+            modifier = Modifier.padding(20.dp), color = NotificationMutedBrown)
 
         // Filter tabs (full width, with counts)
         Row(
@@ -173,7 +122,7 @@ fun NotificationsScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 0.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("All", "Orders", "Updates").forEach { filter ->
+            listOf("All", "Orders").forEach { filter ->
                 val count = if (filter == "All") notifications.size
                 else notifications.count { it.category == filter }
                 FilterChip(
@@ -215,12 +164,7 @@ fun NotificationsScreen(
                 )
 
                 TextButton(
-                    onClick = {
-                        for (i in notifications.indices) {
-                            notifications[i] =
-                                notifications[i].copy(unread = false)
-                        }
-                    },
+                    onClick = onMarkAllRead,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                 ) {
                     Icon(
@@ -293,14 +237,7 @@ fun NotificationsScreen(
                     NotificationCard(
                         notification = notification,
                         onClick = {
-                            val index = notifications.indexOfFirst {
-                                it.id == notification.id
-                            }
-
-                            if (index != -1) {
-                                notifications[index] =
-                                    notifications[index].copy(unread = false)
-                            }
+                            orderNotifications.find { it.id == notification.id }?.let(onOpenOrder)
                         }
                     )
                 }
@@ -425,6 +362,11 @@ private fun NotificationCard(
 @Composable
 fun NotificationsScreenPreview() {
     CanteenGoTheme {
-        NotificationsScreen()
+        NotificationsScreen(orderNotifications = listOf(
+            com.example.canteengo.data.OrderNotification("CG-DEMO-001", "READY", "Your order is ready!",
+                "Open your order for the pickup PIN. Pay cash when collecting.", null, true),
+            com.example.canteengo.data.OrderNotification("CG-DEMO-002", "PREPARING", "Your order is being prepared",
+                "The canteen is preparing your meal.", null, false)
+        ))
     }
 }

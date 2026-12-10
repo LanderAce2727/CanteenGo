@@ -91,13 +91,7 @@ fun StallRegistrationScreen(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBackClick) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Go back",
-                    tint = RegisterBrown
-                )
-            }
+
 
             Text(
                 "Register Your Stall",

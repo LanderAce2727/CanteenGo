@@ -117,23 +117,30 @@ class StallProfile(StrictModel):
     def logo(cls, value):
         return valid_image(value)
 
-def stall_json(row, user):
+def can_manage(db, stall, user, sharing_enabled=False):
+    if stall["owner_id"] == user["id"]:
+        return True
+    return bool(sharing_enabled and db.execute(
+        "SELECT 1 FROM stall_members WHERE stall_id=? AND user_id=?", (stall["id"], user["id"])).fetchone())
+
+def stall_json(row, user, management=False):
+    owner = row["owner_id"] == user["id"]
     return {"id": row["id"], "name": row["name"], "description": row["description"],
             "logo_base64": row["logo"], "active": bool(row["active"]),
-            "is_owner": row["owner_id"] == user["id"]}
+            "is_owner": owner, "can_manage": owner or management}
 
-def owned(db, stall_id, user):
+def owned(db, stall_id, user, sharing_enabled=False):
     row = db.execute("SELECT * FROM stalls WHERE id=?", (stall_id,)).fetchone()
-    if not row or (row["owner_id"] != user["id"] and user["role"] != "admin"):
+    if not row or not can_manage(db, row, user, sharing_enabled):
         raise HTTPException(404, "Stall not found or not managed by this account")
     return row
 
-def authorize_operator(db, user, number):
-    row = db.execute("SELECT s.owner_id FROM stall_orders o JOIN stalls s ON s.id=o.stall_id "
+def authorize_operator(db, user, number, sharing_enabled=False):
+    row = db.execute("SELECT s.* FROM stall_orders o JOIN stalls s ON s.id=o.stall_id "
                      "WHERE o.order_number=?", (number,)).fetchone()
     if row:
-        if user["role"] != "admin" and row["owner_id"] != user["id"]:
-            raise HTTPException(403, "Only this stall's owner can manage this order")
+        if not can_manage(db, row, user, sharing_enabled):
+            raise HTTPException(403, "Only authorized stall managers can manage this order")
     elif user["role"] not in ("staff", "admin"):
         raise HTTPException(403, "Staff access required")
 
@@ -145,23 +152,30 @@ def add_food(db, stall_id, body):
     db.execute("INSERT INTO stall_food_images VALUES (?,?)", (identifier, body.image_base64))
     return identifier
 
-def foods(db, stall_id, user):
+def foods(db, stall_id, user, sharing_enabled=False):
     stall = db.execute("SELECT * FROM stalls WHERE id=?", (stall_id,)).fetchone()
-    if not stall or (not stall["active"] and stall["owner_id"] != user["id"] and user["role"] != "admin"):
+    if not stall or (not stall["active"] and not can_manage(db, stall, user, sharing_enabled)):
         raise HTTPException(404, "Stall not available")
     rows = db.execute("SELECT f.*,m.stall_id,i.image AS image_base64 FROM foods f "
                       "JOIN stall_foods m ON m.food_id=f.id LEFT JOIN stall_food_images i ON i.food_id=f.id "
                       "WHERE m.stall_id=? ORDER BY f.name,f.id", (stall_id,)).fetchall()
     return [dict(row) | {"stall_name": stall["name"]} for row in rows
-            if row["stock"] > 0 or stall["owner_id"] == user["id"] or user["role"] == "admin"]
+            if row["stock"] > 0 or can_manage(db, stall, user, sharing_enabled)]
 
-def install_stalls(api, path, current_user, order_json):
+def install_stalls(api, path, current_user, order_json, sharing_enabled=False):
     @api.get("/api/stalls")
     def listing(user=Depends(current_user)):
         with connect(path) as db:
-            rows = db.execute("SELECT * FROM stalls WHERE active=1 OR owner_id=? ORDER BY created_at,id",
-                              (user["id"],)).fetchall()
-            return [stall_json(row, user) for row in rows]
+            if user["role"] == "admin":
+                rows = db.execute("SELECT * FROM stalls ORDER BY created_at,id").fetchall()
+            elif sharing_enabled:
+                rows = db.execute("SELECT * FROM stalls WHERE active=1 OR owner_id=? OR EXISTS "
+                                  "(SELECT 1 FROM stall_members m WHERE m.stall_id=stalls.id AND m.user_id=?) "
+                                  "ORDER BY created_at,id", (user["id"], user["id"])).fetchall()
+            else:
+                rows = db.execute("SELECT * FROM stalls WHERE active=1 OR owner_id=? ORDER BY created_at,id",
+                                  (user["id"],)).fetchall()
+            return [stall_json(row, user, can_manage(db, row, user, sharing_enabled)) for row in rows]
 
     @api.post("/api/stalls", status_code=201)
     def register(body: NewStall, user=Depends(current_user)):
@@ -185,36 +199,36 @@ def install_stalls(api, path, current_user, order_json):
     def profile(stall_id: str, body: StallProfile, user=Depends(current_user)):
         with connect(path) as db:
             begin_order_write(db)
-            owned(db, stall_id, user)
+            owned(db, stall_id, user, sharing_enabled)
             db.execute("UPDATE stalls SET name=?,description=?,logo=?,active=? WHERE id=?",
                        (body.name, body.description, body.logo_base64, int(body.active), stall_id))
             db.execute("INSERT INTO audit(actor,action,target,created_at) VALUES (?,'STALL_PROFILE_UPDATED',?,?)",
                        (user["id"], stall_id, int(time.time())))
-            return stall_json(db.execute("SELECT * FROM stalls WHERE id=?", (stall_id,)).fetchone(), user)
+            return stall_json(db.execute("SELECT * FROM stalls WHERE id=?", (stall_id,)).fetchone(), user, True)
 
     @api.get("/api/stalls/{stall_id}/menu")
     def menu(stall_id: str, user=Depends(current_user)):
         with connect(path) as db:
-            return foods(db, stall_id, user)
+            return foods(db, stall_id, user, sharing_enabled)
 
     @api.post("/api/stalls/{stall_id}/menu", status_code=201)
     def create_food(stall_id: str, body: StallFood, user=Depends(current_user)):
         with connect(path) as db:
             begin_order_write(db)
-            owned(db, stall_id, user)
+            owned(db, stall_id, user, sharing_enabled)
             count = db.execute("SELECT COUNT(*) AS n FROM stall_foods WHERE stall_id=?", (stall_id,)).fetchone()["n"]
             if count >= 200:
                 raise HTTPException(409, "A stall can have at most 200 menu items")
             identifier = add_food(db, stall_id, body)
             db.execute("INSERT INTO audit(actor,action,target,created_at) VALUES (?,'STALL_MENU_ADDED',?,?)",
                        (user["id"], identifier, int(time.time())))
-            return next(item for item in foods(db, stall_id, user) if item["id"] == identifier)
+            return next(item for item in foods(db, stall_id, user, sharing_enabled) if item["id"] == identifier)
 
     @api.patch("/api/stalls/{stall_id}/menu/{food_id}")
     def edit_food(stall_id: str, food_id: str, body: StallFood, user=Depends(current_user)):
         with connect(path) as db:
             begin_order_write(db)
-            owned(db, stall_id, user)
+            owned(db, stall_id, user, sharing_enabled)
             if not db.execute("SELECT 1 FROM stall_foods WHERE food_id=? AND stall_id=?", (food_id, stall_id)).fetchone():
                 raise HTTPException(404, "Menu item not found in this stall")
             db.execute("UPDATE foods SET name=?,description=?,category=?,price_centavos=?,stock=? WHERE id=?",
@@ -223,12 +237,12 @@ def install_stalls(api, path, current_user, order_json):
                        (food_id, body.image_base64))
             db.execute("INSERT INTO audit(actor,action,target,created_at) VALUES (?,'STALL_MENU_UPDATED',?,?)",
                        (user["id"], food_id, int(time.time())))
-            return next(item for item in foods(db, stall_id, user) if item["id"] == food_id)
+            return next(item for item in foods(db, stall_id, user, sharing_enabled) if item["id"] == food_id)
 
     @api.get("/api/stalls/{stall_id}/orders")
     def orders(stall_id: str, user=Depends(current_user)):
         with connect(path) as db:
-            owned(db, stall_id, user)
+            owned(db, stall_id, user, sharing_enabled)
             rows = db.execute("SELECT o.* FROM orders o JOIN stall_orders s ON s.order_number=o.number "
                               "WHERE s.stall_id=? ORDER BY o.created_at DESC,o.number DESC", (stall_id,)).fetchall()
             return [order_json(row) for row in rows]

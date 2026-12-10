@@ -24,6 +24,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.canteengo.ui.theme.CanteenGoTheme
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 private val EditPeach = Color(0xFFFFF0DC)
 private val EditLightPeach = Color(0xFFFFE2C2)
@@ -41,23 +48,32 @@ fun EditProfileScreen(
         String,
         String,
         String
-    ) -> Unit = { _, _, _, _ -> }
+    ) -> Unit = { _, _, _, _ -> },
+    profile: com.example.canteengo.data.CustomerProfile = com.example.canteengo.data.CustomerProfile(),
+    onSaveDetails: ((com.example.canteengo.data.CustomerProfile) -> Unit)? = null
 ) {
 
-    var fullName by remember {
-        mutableStateOf("Student Name")
+    var selectedPhoto by remember { mutableStateOf<Uri?>(null) }
+    var preparing by remember { mutableStateOf(false) }
+    var photoError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selectedPhoto = it }
+
+    var fullName by remember(profile.username) {
+        mutableStateOf(profile.displayName)
     }
 
-    var studentId by remember {
-        mutableStateOf("2026-00000")
+    var studentId by remember(profile.username) {
+        mutableStateOf(profile.studentId)
     }
 
-    var email by remember {
-        mutableStateOf("student@school.edu")
+    var email by remember(profile.username) {
+        mutableStateOf(profile.contactEmail)
     }
 
-    var phone by remember {
-        mutableStateOf("")
+    var phone by remember(profile.username) {
+        mutableStateOf(profile.phone)
     }
 
     Column(
@@ -77,16 +93,6 @@ fun EditProfileScreen(
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
-            IconButton(
-                onClick = onBack
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.ArrowBack,
-                    contentDescription = "Back",
-                    tint = EditBrown
-                )
-            }
 
             Column(
                 modifier = Modifier.weight(1f)
@@ -139,7 +145,11 @@ fun EditProfileScreen(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
+                        if (selectedPhoto != null) LocalStallImage(selectedPhoto!!, "Profile picture",
+                            Modifier.size(100.dp).clip(CircleShape))
+                        else if (profile.photoBase64.isNotBlank()) StallImage(profile.photoBase64, "Profile picture",
+                            Modifier.size(100.dp).clip(CircleShape))
+                        else Icon(
                             imageVector = Icons.Outlined.AccountCircle,
                             contentDescription = "Profile picture",
                             tint = EditOrange,
@@ -155,7 +165,8 @@ fun EditProfileScreen(
                     )
 
                     OutlinedButton(
-                        onClick = {},
+                        onClick = { photoPicker.launch("image/*") },
+                        enabled = !preparing,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = EditDarkOrange
@@ -175,7 +186,7 @@ fun EditProfileScreen(
                     }
 
                     Text(
-                        "Profile picture upload will be connected later.",
+                        "Choose an image from your device.",
                         color = EditMutedBrown,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -228,7 +239,7 @@ fun EditProfileScreen(
                     // EMAIL
 
                     EditProfileField(
-                        label = "Email Address",
+                        label = "Contact Email (not verified)",
                         value = email,
                         onValueChange = {
                             email = it
@@ -272,6 +283,8 @@ fun EditProfileScreen(
             )
         }
 
+        photoError?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+
         // BOTTOM BUTTONS
 
         Column(
@@ -284,13 +297,22 @@ fun EditProfileScreen(
 
             Button(
                 onClick = {
-                    onSave(
-                        fullName,
-                        studentId,
-                        email,
-                        phone
-                    )
+                    val value = profile.copy(displayName = fullName, studentId = studentId,
+                        contactEmail = email, phone = phone)
+                    val photo = selectedPhoto
+                    scope.launch {
+                        preparing = true
+                        photoError = null
+                        try {
+                            val encoded = if (photo == null) profile.photoBase64 else stallPhotoBase64(context, photo)
+                            if (onSaveDetails != null) onSaveDetails(value.copy(photoBase64 = encoded))
+                            else onSave(fullName, studentId, email, phone)
+                        } catch (cancelled: CancellationException) { throw cancelled
+                        } catch (_: Exception) { photoError = "Could not read that picture. Please choose another."
+                        } finally { preparing = false }
+                    }
                 },
+                enabled = !preparing,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -307,6 +329,7 @@ fun EditProfileScreen(
 
             OutlinedButton(
                 onClick = onBack,
+                enabled = !preparing,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -378,6 +401,9 @@ private fun EditProfileField(
 @Composable
 private fun EditProfileScreenPreview() {
     CanteenGoTheme {
-        EditProfileScreen()
+        EditProfileScreen(profile = com.example.canteengo.data.CustomerProfile(
+            username = "student_demo", displayName = "Jamie Student", studentId = "2026-00123",
+            contactEmail = "student@example.test", phone = "+63 900 123 4567"
+        ))
     }
 }

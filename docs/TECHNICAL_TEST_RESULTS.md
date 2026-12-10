@@ -1,4 +1,34 @@
-# Technical verification — 2026-12-08 integration
+# Technical verification — updated 2026-12-10
+
+## Customer, staff and delegated stall workflows — 2026-12-10
+
+| Executed check | Actual result |
+| --- | --- |
+| Android Studio :app:assembleDebug :app:testDebugUnitTest --console=plain | Build finished successfully; 5 passed, 0 skipped, 0 failed |
+| backend .venv/Scripts/python.exe -m pytest tests -q | 197 passed, 39 skipped, 1 existing warning in 314.01s; exit 0 |
+| Profile/EditProfile/Notifications/AdminStaff/AdminOrders/CustomerNavigation/StaffPreparation Compose previews | Rendered successfully |
+| Kotlin/Python conflict-marker search | No unresolved markers |
+
+31 account workflow test cases cover persistent profile edits and partial updates,
+invalid photo/email rejection, profile isolation, own-order notification/read receipts,
+future-status rejection, real staff creation/login/role enforcement, session revocation,
+completed-order archives with retained sales/customer history, owner-only stall grants,
+verified-email versus contact-email identity, delegate scope/revocation, collection,
+concurrent Google identity reuse and migration idempotency. One additional SQL test
+verifies canonical offline migration artifact equality and non-destructive statements.
+
+Tests used isolated temporary SQLite. The 39 PostgreSQL cases skipped because no
+dedicated test target was configured; production Neon was not used. Existing
+Starlette/httpx deprecation warning remains. An initial full-suite tool call timed out
+before returning a session; the retried command above completed successfully.
+Staff Preparation initially had a stale preview class signature; Gradle sync and
+refreshing its dependency preview resolved rendering. APK compilation passed.
+
+Not yet verified: migration 003 on PostgreSQL, hosted feature activation, physical-phone
+gallery selection, simultaneous device sessions and complete new role/stall journeys.
+No commit/push, production DB mutation, environment change or deployment performed.
+See CUSTOMER_STAFF_WORKFLOWS.md for migration, flag and acceptance steps.
+
 
 ## Logo and migration rollout checks — 2026-12-09
 

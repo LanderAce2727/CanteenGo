@@ -1,4 +1,27 @@
-# CanteenGo session handoff — updated 2026-12-09
+# CanteenGo session handoff — updated 2026-12-10
+
+## Current — customer/staff/stall access workflows
+
+Work started from clean main 59a2af7. Connected the existing customer Profile/Edit
+Profile and Notifications designs to authenticated persistent APIs; added consistent
+five-tab customer navigation, removed connected top Back controls, implemented real
+admin staff creation/edit/deactivation, orders-only staff preparation, completed-order
+admin archiving, owner-only stall management and owner-controlled delegation.
+Google credential helper/client ID remain unchanged. No new dependency/permission.
+
+Migration 003_accounts_workflows and CANTEENGO_ACCOUNTS=1 are required for new account
+features. See [CUSTOMER_STAFF_WORKFLOWS.md](CUSTOMER_STAFF_WORKFLOWS.md) for precise
+existing-Neon/Render steps and manual acceptance checks. The user reported prior
+001/002 migrations and two older flags succeeded; this supersedes their older
+pending status below, but does not prove new 003 activation.
+Android assembleDebug + testDebugUnitTest succeeded (5 passed). Profile/EditProfile,
+Notifications, Admin Staff/Orders, shared navigation and Staff Preparation previews
+rendered. Full backend regression results are recorded in TECHNICAL_TEST_RESULTS.md.
+New PostgreSQL/physical-phone flows remain unverified. No commit/push, production
+migration, environment change or deployment performed.
+
+Historical entries below describe prior states; use this entry for current behavior.
+
 
 ## Latest — new logo and free-hosting Tabuan rollout
 

@@ -46,16 +46,22 @@ private data class AdminStaffMember(
     val role: String,
     val email: String,
     val phone: String,
-    val isActive: Boolean
+    val isActive: Boolean,
+    val username: String = ""
 )
 
 @Composable
 fun AdminStaffScreen(
-    onNavigate: (String) -> Unit = {}
+    onNavigate: (String) -> Unit = {},
+    isDemo: Boolean = true,
+    accountsEnabled: Boolean = false,
+    liveStaff: List<com.example.canteengo.data.StaffAccount> = emptyList(),
+    onSaveStaff: (Long?, com.example.canteengo.data.StaffDraft, () -> Unit) -> Unit = { _, _, _ -> },
+    onRemoveStaff: (Long, () -> Unit) -> Unit = { _, _ -> }
 ) {
 
     // SAMPLE STAFF MEMBERS - UI ONLY
-    val staffMembers = remember {
+    val sampleStaff = remember {
         mutableStateListOf(
             AdminStaffMember(
                 id = "STF-001",
@@ -83,6 +89,12 @@ fun AdminStaffScreen(
             )
         )
     }
+
+    val staffMembers = if (isDemo) sampleStaff.toList() else liveStaff.map {
+        AdminStaffMember(it.id.toString(), it.name, it.jobTitle, it.email, it.phone, it.active, it.username)
+    }
+    var staffUsername by rememberSaveable { mutableStateOf("") }
+    var staffPassword by remember { mutableStateOf("") }
 
     var searchText by rememberSaveable {
         mutableStateOf("")
@@ -153,6 +165,8 @@ fun AdminStaffScreen(
     }
 
     fun openAddDialog() {
+        staffUsername = ""
+        staffPassword = ""
         editingStaffId = null
         staffName = ""
         staffRole = "Cashier"
@@ -163,6 +177,8 @@ fun AdminStaffScreen(
     }
 
     fun openEditDialog(staff: AdminStaffMember) {
+        staffUsername = staff.username
+        staffPassword = ""
         editingStaffId = staff.id
         staffName = staff.name
         staffRole = staff.role
@@ -211,6 +227,7 @@ fun AdminStaffScreen(
 
                     FilledIconButton(
                         onClick = { openAddDialog() },
+                        enabled = isDemo || accountsEnabled,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = StaffOrange
                         )
@@ -224,6 +241,8 @@ fun AdminStaffScreen(
                 }
             }
 
+
+            if (!isDemo && !accountsEnabled) Text("Staff account management is not enabled on the server yet.", color = StaffMutedBrown)
 
             // SEARCH
             OutlinedTextField(
@@ -376,6 +395,22 @@ fun AdminStaffScreen(
                 ) {
 
                     OutlinedTextField(
+                        value = staffUsername,
+                        onValueChange = { staffUsername = it },
+                        label = { Text("Login username") },
+                        readOnly = editingStaffId != null,
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                    if (editingStaffId == null) OutlinedTextField(
+                        value = staffPassword, onValueChange = { staffPassword = it },
+                        label = { Text("Initial password") },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Staff accounts can manage canteen orders. The job title does not grant administrator access.",
+                        style = MaterialTheme.typography.bodySmall)
+
+                    OutlinedTextField(
                         value = staffName,
                         onValueChange = {
                             staffName = it
@@ -522,39 +557,24 @@ fun AdminStaffScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        if (
-                            staffName.isNotBlank() &&
-                            staffEmail.isNotBlank()
-                        ) {
-                            val staffId = editingStaffId
-                                ?: "STF-${System.currentTimeMillis()}"
-
-                            val newStaff = AdminStaffMember(
-                                id = staffId,
-                                name = staffName.trim(),
-                                role = staffRole,
-                                email = staffEmail.trim(),
-                                phone = staffPhone.trim(),
-                                isActive = staffActive
-                            )
-
-                            if (editingStaffId == null) {
-                                staffMembers.add(newStaff)
-                            } else {
-                                val index = staffMembers.indexOfFirst {
-                                    it.id == editingStaffId
-                                }
-
-                                if (index >= 0) {
-                                    staffMembers[index] = newStaff
-                                }
-                            }
-
+                        val draft = com.example.canteengo.data.StaffDraft(staffUsername.trim(), staffPassword,
+                            staffName.trim(), staffRole, staffEmail.trim(), staffPhone.trim(), staffActive)
+                        if (isDemo) {
+                            val id = editingStaffId ?: "STF-${System.currentTimeMillis()}"
+                            val value = AdminStaffMember(id, draft.name, draft.jobTitle, draft.email, draft.phone, draft.active, draft.username)
+                            val index = sampleStaff.indexOfFirst { it.id == id }
+                            if (index < 0) sampleStaff.add(value) else sampleStaff[index] = value
+                            staffPassword = ""
                             showDialog = false
+                        } else {
+                            onSaveStaff(editingStaffId?.toLongOrNull(), draft) {
+                                staffPassword = ""
+                                showDialog = false
+                            }
                         }
                     },
-                    enabled = staffName.isNotBlank() &&
-                            staffEmail.isNotBlank(),
+                    enabled = (isDemo || accountsEnabled) && staffName.isNotBlank() &&
+                        (editingStaffId != null || (staffUsername.isNotBlank() && staffPassword.isNotEmpty())),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = StaffOrange
                     )
@@ -596,16 +616,18 @@ fun AdminStaffScreen(
             },
             text = {
                 Text(
-                    "Are you sure you want to remove ${staffToDelete.name}?"
+                    "Remove ${staffToDelete.name} and revoke their sign-in access? Historical order actions remain recorded."
                 )
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        staffMembers.removeAll {
-                            it.id == deleteStaffId
+                        if (isDemo) {
+                            sampleStaff.removeAll { it.id == deleteStaffId }
+                            deleteStaffId = null
+                        } else staffToDelete.id.toLongOrNull()?.let { id ->
+                            onRemoveStaff(id) { deleteStaffId = null }
                         }
-                        deleteStaffId = null
                     }
                 ) {
                     Text(
@@ -697,6 +719,8 @@ private fun AdminStaffCard(
             }
 
             HorizontalDivider(color = StaffLightPeach)
+
+            StaffInfoRow(label = "Login username", value = staff.username.ifBlank { staff.id })
 
             StaffInfoRow(
                 label = "Role",

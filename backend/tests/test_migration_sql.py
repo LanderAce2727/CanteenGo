@@ -34,6 +34,16 @@ def test_print_sql_never_connects_or_exposes_configured_url():
     assert "invalid.invalid" not in result.stdout + result.stderr
 
 
+def test_account_workflow_sql_matches_offline_definitions():
+    script = Path(__file__).resolve().parents[1] / "migrations" / "enable_account_workflows_postgres.sql"
+    sql = script.read_text(encoding="utf-8")
+    assert sql == postgres_sql(accounts=True)
+    assert "003_accounts_workflows" in sql
+    assert sql.count("BEGIN;") == sql.count("COMMIT;") == 1
+    for destructive in ("DROP ", "TRUNCATE ", "DELETE ", "UPDATE "):
+        assert destructive not in sql.upper()
+
+
 def test_additive_migrations_rerun_preserve_existing_menu(tmp_path):
     path = tmp_path / "isolated.sqlite3"
     initialize(path)

@@ -1,5 +1,11 @@
 # Free CanteenGo hosting: Render + Neon
 
+For the new profiles, notifications, staff and delegated stall access rollout, follow
+[CUSTOMER_STAFF_WORKFLOWS.md](CUSTOMER_STAFF_WORKFLOWS.md). It requires additive
+migration 003 and CANTEENGO_ACCOUNTS=1 on the existing service after code publication.
+No production change was performed during implementation.
+
+
 For the existing service's stall registration rollout, follow [ENABLE_TABUAN.md](ENABLE_TABUAN.md).
 It includes the additive Neon SQL Editor migration, Render feature settings and phone checks.
 Do not recreate the service/database or enable flags before migration.

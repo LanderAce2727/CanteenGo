@@ -51,14 +51,15 @@ fun CartScreen(
     onHomeClick: () -> Unit = {},
     onMenuClick: () -> Unit = {},
     onCartClick: () -> Unit = {},
-    onOrdersClick: () -> Unit = {}
+    onOrdersClick: () -> Unit = {},
+    showBottomBar: Boolean = true
 ) {
     Scaffold(
         containerColor = CartPeachBackground,
 
         // FIXED BOTTOM NAVIGATION
         bottomBar = {
-            NavigationBar(
+            if (showBottomBar) NavigationBar(
                 containerColor = CartWhiteCream,
                 tonalElevation = 4.dp
             ) {

@@ -1,4 +1,21 @@
-# CanteenGo technical implementation status — 2026-12-08
+# CanteenGo technical implementation status — 2026-12-10
+
+## Customer, staff and delegated stall access
+
+Existing collaborator designs now connect to persistent profiles/photos, own-order
+notifications, consistent customer navigation, real admin staff administration and
+an orders-only staff page. Completed-order admin deletion archives list visibility
+while preserving customer/payment/report/audit history. Only owners and explicitly
+granted customers manage a stall; owners alone grant/revoke. Global admins have a
+read-only stall directory. Top Back controls removed from connected pages.
+
+R7/R8/R11/R12/R15/R16/R17 gain API integration, validation, authorization and regression
+coverage. Android build/5 tests and screen previews passed. See current test report
+for backend results. New migration 003, CANTEENGO_ACCOUNTS=1 and PostgreSQL/phone
+verification remain required; no production completion is claimed. Existing
+001/002 activation was reported by the user. Instructor approval for QR-to-PIN
+substitution remains pending. See CUSTOMER_STAFF_WORKFLOWS.md.
+
 
 ## Logo and stall activation preparation — 2026-12-09
 

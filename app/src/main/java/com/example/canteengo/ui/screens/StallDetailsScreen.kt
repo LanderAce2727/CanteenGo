@@ -91,7 +91,8 @@ fun StallDetailsScreen(
     stallName: String = "",
     stallDescription: String = "",
     logoBase64: String = "",
-    menu: List<FoodItem> = emptyList()
+    menu: List<FoodItem> = emptyList(),
+    showBottomBar: Boolean = true
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
     val categories = listOf("All") + menu.map { it.category }.distinct()
@@ -117,22 +118,14 @@ fun StallDetailsScreen(
                         color = StallBrown
                     )
                 },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            Icons.Outlined.ArrowBack,
-                            contentDescription = "Back",
-                            tint = StallBrown
-                        )
-                    }
-                },
+
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = StallPeach
                 )
             )
         },
         bottomBar = {
-            NavigationBar(
+            if (showBottomBar) NavigationBar(
                 containerColor = StallCream,
                 tonalElevation = 4.dp
             ) {

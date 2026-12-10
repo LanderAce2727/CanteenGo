@@ -48,14 +48,24 @@ background:#FFF0DC;color:#60391F;line-height:1.6}a{color:#B95319}</style></head>
 <h2>What we access from your Google account</h2>
 <p>When you choose "Continue with Google", we receive your Google account identifier,
 your name and your email address, only to sign you in. Your name is shown inside the
-app. We store only the Google account identifier, to recognize you when you sign in again.
-We do not read your Gmail, contacts, files or any other Google data.</p>
+app. We store your Google account identifier and, when account workflows are enabled,
+your verified Google email and display name. These identify your account across sign-ins
+and allow a stall owner to grant you management access by verified email or username.
+We do not read your Gmail, contacts, files or other Google data.</p>
 <h2>What else we store</h2>
 <p>Your username, a salted password hash (for password accounts), your orders, the pickup
-name you enter at checkout, and a log of order and stock actions.</p>
+name you enter at checkout, and a log of order and stock actions. If you edit your
+profile, we also store the display name, student ID, contact email and phone number you
+choose to provide. A typed contact email is not treated as a verified Google identity.
+We store notification read status, stall details/photos and explicitly granted stall
+management access. Staff contact details and account status are maintained by administrators.</p>
 <h2>How we use and share it</h2>
 <p>We use this data only to run the canteen ordering service. We do not sell it or share
-it with third parties, except the hosting and database providers that run the service.</p>
+it with third parties, except the hosting and database providers that run the service.
+Canteen staff can see canteen orders; stall owners and their authorized managers can
+see orders for their own stall. Administrators can view operational records and reports.
+Removing a completed order from the administrator list preserves customer history,
+payment records and the audit trail.</p>
 <h2>Your choices</h2>
 <p>You may stop using the app at any time. To ask for your account to be removed, contact
 us at fellroseanquillano090@gmail.com</p>
@@ -70,23 +80,33 @@ def order_json(row):
     }
 
 
-def create_app(db_path=None, *, technical_features=None, import_keys=None, stalls_enabled=None):
+def create_app(db_path=None, *, technical_features=None, import_keys=None, stalls_enabled=None, account_features=None):
     enabled = (os.getenv("CANTEENGO_TECHNICAL_FEATURES") == "1") if technical_features is None else technical_features
     stalls_on = (os.getenv("CANTEENGO_STALLS") == "1") if stalls_enabled is None else stalls_enabled
+    accounts_on = (os.getenv("CANTEENGO_ACCOUNTS") == "1") if account_features is None else account_features
+    if accounts_on and not stalls_on:
+        raise ValueError("Account workflows require Tabuan and migrations 001/002/003")
     if stalls_on and not enabled:
         raise ValueError("Tabuan requires secure pickup: enable technical features after migration")
+    accounts_present = bool(accounts_on)
     path = database_target(db_path)
     dummy_hash = password_hash(secrets.token_urlsafe(32))
 
     @asynccontextmanager
     async def lifespan(_app):
+        nonlocal accounts_present
         initialize(path)
         if enabled:
             from .migrations import require_schema
             require_schema(path)
+            with connect(path) as db:
+                accounts_present = bool(db.execute("SELECT 1 FROM technical_migrations WHERE version=?", ("003_accounts_workflows",)).fetchone())
         if stalls_on:
             from .stalls import require_stalls
             require_stalls(path)
+        if accounts_on:
+            from .account_migration import require_accounts
+            require_accounts(path)
         yield
 
     api = FastAPI(title="CanteenGo API", version="0.1.0", lifespan=lifespan)
@@ -129,6 +149,11 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None, stall
             ).fetchone()
         if user is None:
             raise HTTPException(401, "Session expired or invalid", headers={"WWW-Authenticate": "Bearer"})
+        if accounts_present and user["role"] == "staff":
+            with connect(path) as db:
+                state = db.execute("SELECT active,deleted FROM staff_accounts WHERE user_id=?", (user["id"],)).fetchone()
+                if state and (not state["active"] or state["deleted"]):
+                    raise HTTPException(401, "Staff account is inactive")
         return dict(user)
 
     def staff(user=Depends(current_user)):
@@ -144,7 +169,7 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None, stall
     def authorize_order(db, user, number):
         if stalls_on:
             from .stalls import authorize_operator
-            authorize_operator(db, user, number)
+            authorize_operator(db, user, number, sharing_enabled=accounts_on)
         elif user["role"] not in ("staff", "admin"):
             raise HTTPException(403, "Staff access required")
 
@@ -160,7 +185,7 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None, stall
     def health():
         with connect(path) as db:
             db.execute("SELECT 1")
-        return {"status": "ok", "service": "CanteenGo", "secure_pickup": bool(enabled), "tabuan": bool(stalls_on)}
+        return {"status": "ok", "service": "CanteenGo", "secure_pickup": bool(enabled), "tabuan": bool(stalls_on), "accounts": bool(accounts_on)}
 
     @api.post("/api/auth/register", status_code=201)
     def register(body: RegistrationCredentials):
@@ -189,6 +214,11 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None, stall
             row = db.execute("SELECT * FROM users WHERE username=?", (body.username,)).fetchone()
         if not password_matches(body.password, row["password_hash"] if row else dummy_hash) or row is None:
             raise HTTPException(401, "Incorrect username or password")
+        if accounts_present and row["role"] == "staff":
+            with connect(path) as db:
+                state = db.execute("SELECT active,deleted FROM staff_accounts WHERE user_id=?", (row["id"],)).fetchone()
+                if state and (not state["active"] or state["deleted"]):
+                    raise HTTPException(403, "Staff account is inactive")
         raw_token = secrets.token_urlsafe(32)
         with connect(path) as db:
             db.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
@@ -221,6 +251,8 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None, stall
         email = str(claims.get("email") or "").strip().lower()
         now = int(time.time())
         with connect(path) as db:
+           if accounts_on:
+               begin_order_write(db)
            row = db.execute("SELECT * FROM users WHERE google_sub=?", (sub,)).fetchone()
            if row is None and body.portal == "admin":
                # Staff/admin accounts are never created by Google; they must be linked first.
@@ -234,6 +266,9 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None, stall
                db.execute("INSERT INTO users(username,password_hash,role,google_sub) VALUES (?,?,'student',?)",
                           ("google." + sub[-12:], password_hash(secrets.token_urlsafe(32)), sub))
                row = db.execute("SELECT * FROM users WHERE google_sub=?", (sub,)).fetchone()
+           if accounts_on:
+               from .accounts import remember_google_customer
+               remember_google_customer(db, row, claims)
            raw_token = secrets.token_urlsafe(32)
            db.execute("DELETE FROM sessions WHERE expires_at<=?", (now,))
            db.execute("INSERT INTO sessions VALUES (?,?,?)",
@@ -314,6 +349,9 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None, stall
                        (number, user["id"], body.customer, json.dumps(items), total, now, str(body.request_id)))
             if stall_id is not None:
                 db.execute("INSERT INTO stall_orders VALUES (?,?)", (number, stall_id))
+            if accounts_on:
+                from .accounts import record_order_event
+                record_order_event(db, number, "PLACED")
             db.execute("INSERT INTO audit(actor,action,target,created_at) VALUES (?,'ORDER_PLACED',?,?)",
                        (user["id"], number, now))
             result = db.execute("SELECT * FROM orders WHERE number=?", (number,)).fetchone()
@@ -328,6 +366,10 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None, stall
             elif stalls_on and user["role"] == "staff":
                 rows = db.execute("SELECT * FROM orders WHERE NOT EXISTS "
                                   "(SELECT 1 FROM stall_orders s WHERE s.order_number=orders.number) "
+                                  "ORDER BY created_at DESC,number DESC").fetchall()
+            elif accounts_on and user["role"] == "admin":
+                rows = db.execute("SELECT * FROM orders WHERE NOT EXISTS "
+                                  "(SELECT 1 FROM admin_order_archives a WHERE a.order_number=orders.number) "
                                   "ORDER BY created_at DESC,number DESC").fetchall()
             else:
                 rows = db.execute("SELECT * FROM orders ORDER BY created_at DESC,number DESC").fetchall()
@@ -347,6 +389,9 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None, stall
             if index == len(STATUSES) - 1 or STATUSES[index + 1] != body.status:
                 raise HTTPException(409, "Order must advance one step at a time")
             db.execute("UPDATE orders SET status=? WHERE number=?", (body.status, number))
+            if accounts_on:
+                from .accounts import record_order_event
+                record_order_event(db, number, body.status)
             # COMPLETED means the staff member explicitly confirms cash receipt and collection.
             db.execute("INSERT INTO audit(actor,action,target,created_at) VALUES (?,?,?,?)",
                        (user["id"], "STATUS_" + body.status, number, int(time.time())))
@@ -355,6 +400,8 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None, stall
     @api.patch("/api/menu/{food_id}/stock")
     def stock(food_id: str, body: StockChange, user=Depends(admin)):
         with connect(path) as db:
+            if stalls_on and db.execute("SELECT 1 FROM stall_foods WHERE food_id=?", (food_id,)).fetchone():
+                raise HTTPException(403, "Stall stock must be updated by its authorized managers")
             if db.execute("UPDATE foods SET stock=? WHERE id=?", (body.stock, food_id)).rowcount != 1:
                 raise HTTPException(404, "Food not found")
             db.execute("INSERT INTO audit(actor,action,target,created_at) VALUES (?,'STOCK_UPDATED',?,?)",
@@ -420,13 +467,22 @@ def create_app(db_path=None, *, technical_features=None, import_keys=None, stall
 
     if stalls_on:
         from .stalls import install_stalls
-        install_stalls(api, path, current_user, order_json)
+        install_stalls(api, path, current_user, order_json, sharing_enabled=accounts_on)
+
+    if accounts_on:
+        from .accounts import install_accounts
+        def require_account_workflows():
+            if not accounts_on:
+                raise HTTPException(503, "Account workflows are not enabled")
+        install_accounts(api, path, current_user, admin, require_account_workflows)
 
     if enabled:
         from .pickup import install_pickup
         from .imports import install_imports, configured_keys
         from .automation import daily_summary, summary_bytes
-        install_pickup(api, path, current_user, staff, order_json, authorize_order)
+        from .accounts import record_order_event
+        install_pickup(api, path, current_user, staff, order_json, authorize_order,
+                       event_callback=record_order_event if accounts_on else None)
         install_imports(api, path, admin, configured_keys() if import_keys is None else import_keys)
 
         @api.get("/api/reports/daily")

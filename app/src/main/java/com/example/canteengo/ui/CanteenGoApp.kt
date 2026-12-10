@@ -19,6 +19,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.example.canteengo.R
+import com.example.canteengo.ui.components.CustomerNavigation
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,20 +43,51 @@ fun CanteenGoApp(model: CanteenViewModel) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
-    val studentTabs = listOf(HOME, MENU, CART, ORDERS)
+    val lifecycleOwner = LocalLifecycleOwner.current
     fun accountHome(): String = when (model.role) {
         "admin" -> ADMIN.name
         "staff" -> STAFF.name
         else -> HOME.name
     }
 
+    fun signOut() {
+        if (model.isOnline) model.disconnect {
+            selectedOrder = null
+            route = WELCOME.name
+        } else route = WELCOME.name
+    }
+    fun openTabuan() {
+        if (model.myStall != null || model.manageableStalls.isNotEmpty()) model.openSeller { route = SELLER.name }
+        else { route = TABUAN.name; model.refresh() }
+    }
+    fun contactSupport() {
+        val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO,
+            android.net.Uri.parse("mailto:fellroseanquillano090@gmail.com"))
+        try { context.startActivity(intent) }
+        catch (_: android.content.ActivityNotFoundException) {
+            scope.launch { snackbar.showSnackbar("No email app is installed. Contact your canteen staff for help.") }
+        }
+    }
+    LaunchedEffect(model.isOnline, lifecycleOwner) {
+        if (model.isOnline) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                model.pollUpdates()
+                delay(15_000)
+            }
+        }
+    }
+    LaunchedEffect(destination, model.managedStall, model.busy) {
+        if (destination == SELLER && model.managedStall == null && !model.busy) route = TABUAN.name
+    }
     val back: () -> Unit = {
         if (!model.busy) {
             if (connecting) connecting = false
             else route = when (destination) {
                 CHECKOUT -> CART.name
                 MENU, CART, ORDERS, TABUAN -> HOME.name
-                STALL_MENU, STALL_REGISTER, SELLER -> TABUAN.name
+                STALL_MENU, STALL_REGISTER -> TABUAN.name
+                SELLER, PROFILE, NOTIFICATIONS -> HOME.name
+                EDIT_PROFILE, HELP, ABOUT -> PROFILE.name
                 STAFF -> if (model.isOnline) accountHome() else WELCOME.name
                 else -> if (model.isOnline) accountHome() else WELCOME.name
             }
@@ -73,8 +111,9 @@ fun CanteenGoApp(model: CanteenViewModel) {
     }
     val browse: () -> Unit = { category = "All"; route = MENU.name }
     val add: (String) -> Unit = { foodId ->
+        val before = model.itemCount
         model.add(foodId)
-        scope.launch {
+        if (model.itemCount > before) scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar("Added to cart")
         }
@@ -90,28 +129,44 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         contentScale = ContentScale.Fit
                     )
                 },
-                navigationIcon = {
-                    if (destination in listOf(CHECKOUT, TABUAN, STALL_MENU, STALL_REGISTER, SELLER) || (destination == STAFF && model.role == "admin"))
-                        TextButton(onClick = back, enabled = !model.busy) { Text("Back") }
-                },
+
                 actions = {
+                    if (model.isOnline && model.role == "student") IconButton(
+                        enabled = !model.busy, onClick = { route = NOTIFICATIONS.name; model.refresh() }) {
+                        BadgedBox(badge = { if (model.unreadNotifications > 0) Badge { Text(model.unreadNotifications.coerceAtMost(99).toString()) } }) {
+                            Icon(Icons.Outlined.Notifications, contentDescription = "Order notifications")
+                        }
+                    }
                     if (model.isOnline) TextButton(
                         onClick = model::refresh,
                         enabled = !model.busy
                     ) { Text("Refresh") }
-                    TextButton(enabled = !model.busy, onClick = {
-                        if (model.isOnline) model.disconnect {
-                            selectedOrder = null
-                            route = WELCOME.name
-                        } else route = WELCOME.name
-                    }) { Text(if (model.isOnline) "Sign out" else "Switch role") }
+                    TextButton(enabled = !model.busy, onClick = ::signOut) { Text(if (model.isOnline) "Sign out" else "Switch role") }
                 }
             )
+        },
+        bottomBar = {
+            if (model.isOnline && model.role == "student" && !connecting) {
+                val selected = when (destination) {
+                    MENU, STALL_MENU -> MENU
+                    CART, CHECKOUT -> CART
+                    ORDERS -> ORDERS
+                    PROFILE, EDIT_PROFILE, NOTIFICATIONS, HELP, ABOUT -> PROFILE
+                    else -> HOME
+                }
+                CustomerNavigation(selected) { target ->
+                    if (!model.busy) {
+                        if (target == MENU) category = "All"
+                        if (target == ORDERS) selectedOrder = null
+                        route = target.name
+                    }
+                }
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding),
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(Modifier.widthIn(max = 1100.dp).weight(1f).fillMaxWidth()) {
@@ -166,9 +221,10 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         onCategory = { category = it; route = MENU.name },
                         onMenuClick = { route = MENU.name },
                         onCartClick = { route = CART.name },
-                        onOrdersClick = { route = ORDERS.name },
+                        onOrdersClick = { selectedOrder = null; route = ORDERS.name },
                         onFoodClick = { foodId -> add(foodId) },
-                        onTaboanClick = { route = TABUAN.name; model.refresh() }
+                        onProfileClick = { route = PROFILE.name },
+                        onTaboanClick = ::openTabuan, showBottomBar = false
                     )
 
                     MENU -> MenuScreen(
@@ -178,7 +234,7 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         menu = model.foods,
                         onHomeClick = { route = HOME.name },
                         onCartClick = { route = CART.name },
-                        onOrdersClick = { route = ORDERS.name })
+                        onOrdersClick = { selectedOrder = null; route = ORDERS.name }, showBottomBar = false)
 
                     CART -> CartScreen(
                         model.cart,
@@ -190,7 +246,7 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         onHomeClick = { route = HOME.name },
                         onMenuClick = browse,
                         onCartClick = { route = CART.name },
-                        onOrdersClick = { route = ORDERS.name })
+                        onOrdersClick = { selectedOrder = null; route = ORDERS.name }, showBottomBar = false)
 
                     CHECKOUT -> CheckoutScreen(
                         cart = model.cart,
@@ -204,20 +260,23 @@ fun CanteenGoApp(model: CanteenViewModel) {
                         onBrowse = browse,
                         isDemo = !model.isOnline,
                         onHomeClick = { route = HOME.name }, onMenuClick = browse,
-                        onCartClick = { route = CART.name }, onOrdersClick = { route = ORDERS.name }
+                        onCartClick = { route = CART.name }, onOrdersClick = { selectedOrder = null; route = ORDERS.name }, showBottomBar = false
                     )
                     ORDERS -> OrdersScreen(model.orders, selectedOrder ?: model.orders.firstOrNull()?.number,
                         onSelect = { selectedOrder = it }, onBrowse = browse,
                         pickupPin = model.pickupPin, onRequestPickupPin = model::requestPickupPin,
-                        securePickupEnabled = model.securePickupEnabled,
+                        securePickupEnabled = model.securePickupEnabled, openSelectedOrder = selectedOrder != null,
                         onHomeClick = { route = HOME.name }, onMenuClick = browse,
-                        onCartClick = { route = CART.name }, onOrdersClick = { route = ORDERS.name })
+                        onCartClick = { route = CART.name }, onOrdersClick = { selectedOrder = null; route = ORDERS.name }, showBottomBar = false)
                     TABUAN -> TabuanScreen(
                         stalls = model.stalls.map { TabuanStall(it.id, it.name, it.description,
-                            imageRes = null, isApproved = it.active || it.isOwner, logoBase64 = it.logoBase64) },
+                            imageRes = null, isApproved = it.active || it.canManage, logoBase64 = it.logoBase64) },
                         available = model.tabuanEnabled, hasOwnStall = model.myStall != null,
                         onBackClick = { route = HOME.name },
-                        onStallClick = { id -> model.openStall(id) { selectedStallId = id; route = STALL_MENU.name } },
+                        onStallClick = { id ->
+                            if (model.manageableStalls.any { it.id == id }) model.openSeller(id) { route = SELLER.name }
+                            else model.openStall(id) { selectedStallId = id; route = STALL_MENU.name }
+                        },
                         onRegisterStallClick = {
                             if (model.myStall == null) route = STALL_REGISTER.name
                             else model.openSeller { route = SELLER.name }
@@ -230,7 +289,7 @@ fun CanteenGoApp(model: CanteenViewModel) {
                             logoBase64 = stall.logoBase64, menu = model.stallMenu,
                             onBackClick = { route = TABUAN.name }, onAddToCart = add,
                             onHomeClick = { route = HOME.name }, onMenuClick = browse,
-                            onCartClick = { route = CART.name }
+                            onCartClick = { route = CART.name }, showBottomBar = false
                         )
                     }
                     STALL_REGISTER -> StallRegistrationScreen(
@@ -239,17 +298,39 @@ fun CanteenGoApp(model: CanteenViewModel) {
                             model.registerStall(name, description, logo, menu) { route = SELLER.name }
                         }
                     )
-                    SELLER -> model.myStall?.let { stall ->
+                    SELLER -> model.managedStall?.let { stall ->
                         StallManagementScreen(stall, model.stallMenu, model.sellerOrders, model.busy,
                             onSaveProfile = model::saveStallProfile, onSaveFood = model::saveStallMenu,
-                            onAdvance = model::advanceOrder, onCollect = model::collectOrder)
+                            onAdvance = model::advanceOrder, onCollect = model::collectOrder,
+                            accessEnabled = model.accountFeaturesEnabled, members = model.stallMembers,
+                            onGrant = model::grantStallAccess, onRevoke = model::revokeStallAccess,
+                            otherStalls = model.manageableStalls,
+                            onSelectStall = { id -> model.openSeller(id) { route = SELLER.name } },
+                            onBrowseStalls = { route = TABUAN.name })
                     }
-                    STAFF -> StaffDashboardScreen(model.orders, model::advanceOrder,
+                    PROFILE -> ProfileScreen(profile = model.profile, editingEnabled = model.accountFeaturesEnabled,
+                        onOrders = { selectedOrder = null; route = ORDERS.name },
+                        onEditProfile = { route = EDIT_PROFILE.name }, onNotifications = { route = NOTIFICATIONS.name },
+                        onHelp = { route = HELP.name }, onAbout = { route = ABOUT.name }, onLogout = ::signOut)
+                    EDIT_PROFILE -> EditProfileScreen(profile = model.profile, onBack = { route = PROFILE.name },
+                        onSaveDetails = { value ->
+                            model.saveCustomerProfile(value) { route = PROFILE.name }
+                        })
+                    NOTIFICATIONS -> NotificationsScreen(orderNotifications = model.notifications, available = model.accountFeaturesEnabled,
+                        onMarkAllRead = model::readAllNotifications,
+                        onOpenOrder = { value -> model.readNotification(value) { selectedOrder = value.number; route = ORDERS.name } })
+                    HELP -> HelpSupportScreen(onContactEmail = ::contactSupport,
+                        onContactPhone = ::contactSupport, onReportProblem = ::contactSupport)
+                    ABOUT -> AboutScreen()
+                    STAFF -> StaffPreparationScreen(model.orders.filter { it.items.firstOrNull()?.food?.stallId == null }, model::advanceOrder,
                         securePickupEnabled = model.securePickupEnabled, onCollect = model::collectOrder)
                     ADMIN -> AdminScreen(model.orders, model.report, model::loadReport, model::updateStock,
                         onStaff = { route = STAFF.name }, foods = model.foods, isDemo = !model.isOnline,
                         integrationsEnabled = model.securePickupEnabled, integrationOutput = model.integrationOutput,
-                        onIntegration = model::loadIntegration, onDailyReport = model::loadDailyReport)
+                        onIntegration = model::loadIntegration, onDailyReport = model::loadDailyReport,
+                        accountsEnabled = model.accountFeaturesEnabled, staffAccounts = model.staffAccounts,
+                        onSaveStaff = model::saveStaff, onRemoveStaff = model::removeStaff,
+                        onDeleteOrder = model::archiveOrder, reportOrders = model.reportOrders, stalls = model.stalls)
                 }
             }
         }

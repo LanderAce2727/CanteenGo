@@ -46,7 +46,8 @@ fun StaffDashboardScreen(
     orders: List<Order>,
     onAdvance: (String) -> Unit,
     securePickupEnabled: Boolean = false,
-    onCollect: (String, String, Boolean) -> Unit = { _, _, _ -> }
+    onCollect: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    ordersOnly: Boolean = false
 ) {
     var collecting by remember { mutableStateOf<Order?>(null) }
     collecting?.let { order ->
@@ -86,7 +87,8 @@ fun StaffDashboardScreen(
                 .fillMaxWidth()
         ) {
 
-            when (selectedTab) {
+            if (ordersOnly) StaffOrdersScreen(orders = orders, onAdvance = advance)
+            else when (selectedTab) {
 
                 // DASHBOARD
                 0 -> StaffOverviewScreen(
@@ -110,7 +112,7 @@ fun StaffDashboardScreen(
         }
 
         // FIXED BOTTOM NAVIGATION
-        NavigationBar(
+        if (!ordersOnly) NavigationBar(
             containerColor = StaffCream,
             tonalElevation = 0.dp
         ) {

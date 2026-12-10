@@ -35,6 +35,24 @@ class CanteenViewModel : ViewModel() {
     var tabuanEnabled by mutableStateOf(false)
         private set
     val myStall: Stall? get() = stalls.firstOrNull { it.isOwner }
+    var accountFeaturesEnabled by mutableStateOf(false)
+        private set
+    var profile by mutableStateOf(CustomerProfile())
+        private set
+    var notifications by mutableStateOf<List<OrderNotification>>(emptyList())
+        private set
+    var staffAccounts by mutableStateOf<List<StaffAccount>>(emptyList())
+        private set
+    var reportOrders by mutableStateOf<List<Order>>(emptyList())
+        private set
+    var stallMembers by mutableStateOf<List<StallMember>>(emptyList())
+        private set
+    private var managedStallId by mutableStateOf<String?>(null)
+    val managedStall: Stall? get() = if (managedStallId == null) myStall else stalls.firstOrNull { it.id == managedStallId && it.canManage }
+    val manageableStalls: List<Stall> get() = stalls.filter { it.canManage }
+    val unreadNotifications: Int get() = notifications.count { it.unread }
+    private var requestVersion = 0L
+    private var polling = false
     var displayName by mutableStateOf("")
         private set
     var busy by mutableStateOf(false)
@@ -76,6 +94,13 @@ class CanteenViewModel : ViewModel() {
         stallMenu = emptyList()
         sellerOrders = emptyList()
         tabuanEnabled = false
+        accountFeaturesEnabled = false
+        profile = CustomerProfile()
+        notifications = emptyList()
+        staffAccounts = emptyList()
+        reportOrders = emptyList()
+        stallMembers = emptyList()
+        managedStallId = null
         activeStallId = null
         authError = null
         cart = emptyList()
@@ -87,6 +112,7 @@ class CanteenViewModel : ViewModel() {
 
     private fun request(block: suspend () -> Unit) {
         if (busy) return
+        requestVersion++
         busy = true
         viewModelScope.launch {
             try {
@@ -125,6 +151,16 @@ class CanteenViewModel : ViewModel() {
             val menu = client.menu(signedIn.token)
             val savedOrders = client.orders(signedIn.token)
             val savedStalls = if (capabilities.tabuan) client.stalls(signedIn.token) else emptyList()
+            val savedProfile = if (capabilities.accounts && signedIn.role == "student") client.profile(signedIn.token)
+                else CustomerProfile(signedIn.username, signedIn.displayName.ifBlank { signedIn.username })
+            val savedNotifications = if (capabilities.accounts && signedIn.role == "student") client.notifications(signedIn.token) else emptyList()
+            val savedStaff = if (capabilities.accounts && signedIn.role == "admin") client.staffAccounts(signedIn.token) else emptyList()
+            val historicalOrders = if (capabilities.accounts && signedIn.role == "admin") client.reportOrders(signedIn.token) else savedOrders
+            accountFeaturesEnabled = capabilities.accounts
+            profile = savedProfile
+            notifications = savedNotifications
+            staffAccounts = savedStaff
+            reportOrders = historicalOrders
             api = client
             pickupPin = null
             integrationOutput = ""
@@ -136,7 +172,7 @@ class CanteenViewModel : ViewModel() {
             isOnline = true
             role = signedIn.role
             username = signedIn.username
-            displayName = signedIn.displayName
+            displayName = savedProfile.displayName.ifBlank { signedIn.displayName }
             foods = menu
             orders = savedOrders
             cart = emptyList()
@@ -195,10 +231,27 @@ class CanteenViewModel : ViewModel() {
             val savedOrders = client.orders(token)
             foods = menu
             orders = savedOrders
+            if (!accountFeaturesEnabled) reportOrders = savedOrders
+            if (accountFeaturesEnabled) {
+                if (role == "student") {
+                    profile = client.profile(token)
+                    displayName = profile.displayName
+                    notifications = client.notifications(token)
+                } else if (role == "admin") {
+                    staffAccounts = client.staffAccounts(token)
+                    reportOrders = client.reportOrders(token)
+                }
+            }
             if (savedOrders.none { it.number == pickupPin?.number && it.status == OrderStatus.READY }) pickupPin = null
             if (tabuanEnabled) {
                 stalls = client.stalls(token)
-                myStall?.let { sellerOrders = client.stallOrders(token, it.id) }
+                if (managedStallId != null && managedStall == null) {
+                    sellerOrders = emptyList()
+                    stallMenu = emptyList()
+                    stallMembers = emptyList()
+                    activeStallId = null
+                }
+                managedStall?.let { sellerOrders = client.stallOrders(token, it.id) }
                 activeStallId?.let { stallMenu = client.stallMenu(token, it) }
             }
         }
@@ -307,14 +360,21 @@ class CanteenViewModel : ViewModel() {
         }
     }
 
-    fun openSeller(onLoaded: () -> Unit) {
-        val seller = myStall ?: return
+    fun openSeller(stallId: String? = null, onLoaded: () -> Unit) {
+        val seller = if (stallId == null) myStall ?: manageableStalls.firstOrNull()
+            else manageableStalls.firstOrNull { it.id == stallId }
+        if (seller == null) { message = "This account does not manage a stall."; return }
         val client = api ?: return
         val token = session?.token ?: return
         request {
+            val menu = client.stallMenu(token, seller.id)
+            val pending = client.stallOrders(token, seller.id)
+            val members = if (accountFeaturesEnabled && seller.isOwner) client.stallMembers(token, seller.id) else emptyList()
+            managedStallId = seller.id
             activeStallId = seller.id
-            stallMenu = client.stallMenu(token, seller.id)
-            sellerOrders = client.stallOrders(token, seller.id)
+            stallMenu = menu
+            sellerOrders = pending
+            stallMembers = members
             onLoaded()
         }
     }
@@ -330,7 +390,9 @@ class CanteenViewModel : ViewModel() {
                 client.stalls(token).firstOrNull { it.isOwner } ?: throw error
             }
             stalls = client.stalls(token)
+            managedStallId = created.id
             activeStallId = created.id
+            stallMembers = emptyList()
             stallMenu = client.stallMenu(token, created.id)
             sellerOrders = client.stallOrders(token, created.id)
             onDone()
@@ -340,7 +402,7 @@ class CanteenViewModel : ViewModel() {
     fun saveStallProfile(name: String, description: String, logo: String, active: Boolean) {
         val client = api ?: return
         val token = session?.token ?: return
-        val seller = myStall ?: return
+        val seller = managedStall ?: return
         request {
             val saved = client.saveStall(token, seller.id, name, description, logo, active)
             stalls = stalls.map { if (it.id == saved.id) saved else it }
@@ -351,13 +413,131 @@ class CanteenViewModel : ViewModel() {
     fun saveStallMenu(foodId: String?, item: StallMenuDraft, onDone: () -> Unit) {
         val client = api ?: return
         val token = session?.token ?: return
-        val seller = myStall ?: return
+        val seller = managedStall ?: return
         request {
             client.saveStallFood(token, seller.id, foodId, item)
             activeStallId = seller.id
             stallMenu = client.stallMenu(token, seller.id)
             message = "Menu saved."
             onDone()
+        }
+    }
+
+    suspend fun pollUpdates() {
+        val client = api ?: return
+        val token = session?.token ?: return
+        if (busy || polling) return
+        val version = requestVersion
+        polling = true
+        try {
+            val updatedOrders = client.orders(token)
+            val updatedNotifications = if (accountFeaturesEnabled && role == "student") client.notifications(token) else notifications
+            val updatedStalls = if (tabuanEnabled) client.stalls(token) else emptyList()
+            val updatedReportOrders = if (accountFeaturesEnabled && role == "admin") client.reportOrders(token) else updatedOrders
+            val manager = updatedStalls.firstOrNull { it.id == managedStallId && it.canManage }
+            val updatedSellerOrders = manager?.let { client.stallOrders(token, it.id) } ?: emptyList()
+            if (session?.token == token && version == requestVersion && !busy) {
+                orders = updatedOrders
+                reportOrders = updatedReportOrders
+                notifications = updatedNotifications
+                stalls = updatedStalls
+                sellerOrders = updatedSellerOrders
+                if (managedStallId != null && manager == null) {
+                    activeStallId = null
+                    stallMembers = emptyList()
+                    stallMenu = emptyList()
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (error is ApiException && error.status == 401 && session?.token == token) {
+                clearServerSession()
+                message = "Your session has expired. Please sign in again."
+            }
+            // Keep current data through temporary network errors; manual Refresh shows errors.
+        } finally { polling = false }
+    }
+
+    fun saveCustomerProfile(value: CustomerProfile, onDone: () -> Unit) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        if (!accountFeaturesEnabled) { message = "Profile editing is not enabled on the server yet."; return }
+        request {
+            profile = client.saveProfile(token, value)
+            displayName = profile.displayName
+            onDone()
+        }
+    }
+
+    fun readNotification(value: OrderNotification, onRead: () -> Unit) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        request {
+            client.readNotification(token, value)
+            notifications = notifications.map { if (it.id == value.id) it.copy(unread = false) else it }
+            orders = client.orders(token)
+            onRead()
+        }
+    }
+
+    fun readAllNotifications() {
+        val client = api ?: return
+        val token = session?.token ?: return
+        request {
+            client.readAllNotifications(token)
+            notifications = notifications.map { it.copy(unread = false) }
+        }
+    }
+
+    fun saveStaff(id: Long?, value: StaffDraft, onDone: () -> Unit) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        request {
+            client.saveStaff(token, id, value)
+            staffAccounts = client.staffAccounts(token)
+            onDone()
+        }
+    }
+
+    fun removeStaff(id: Long, onDone: () -> Unit) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        request {
+            client.removeStaff(token, id)
+            staffAccounts = client.staffAccounts(token)
+            onDone()
+        }
+    }
+
+    fun archiveOrder(number: String) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        request {
+            client.archiveOrder(token, number)
+            orders = orders.filterNot { it.number == number }
+            message = "Completed order removed from the admin list. Customer history and sales records are preserved."
+        }
+    }
+
+    fun grantStallAccess(account: String, onDone: () -> Unit) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        val stall = managedStall?.takeIf { it.isOwner } ?: return
+        request {
+            client.grantStallAccess(token, stall.id, account)
+            stallMembers = client.stallMembers(token, stall.id)
+            onDone()
+        }
+    }
+
+    fun revokeStallAccess(member: Long) {
+        val client = api ?: return
+        val token = session?.token ?: return
+        val stall = managedStall?.takeIf { it.isOwner } ?: return
+        request {
+            client.revokeStallAccess(token, stall.id, member)
+            stallMembers = client.stallMembers(token, stall.id)
         }
     }
 

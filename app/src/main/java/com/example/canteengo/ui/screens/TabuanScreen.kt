@@ -89,13 +89,7 @@ fun TabuanScreen(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBackClick) {
-                Icon(
-                    imageVector = Icons.Outlined.ArrowBack,
-                    contentDescription = "Go back",
-                    tint = TabuanBrown
-                )
-            }
+
 
             Text(
                 text = "TABUAN",

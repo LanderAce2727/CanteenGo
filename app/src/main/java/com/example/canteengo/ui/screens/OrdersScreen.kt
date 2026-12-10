@@ -53,9 +53,14 @@ fun OrdersScreen(
     onOrdersClick: () -> Unit = {},
     pickupPin: PickupPin? = null,
     onRequestPickupPin: (String) -> Unit = {},
-    securePickupEnabled: Boolean = false
+    securePickupEnabled: Boolean = false,
+    showBottomBar: Boolean = true,
+    openSelectedOrder: Boolean = false
 ) {
     var showDetails by remember { mutableStateOf(false) }
+    LaunchedEffect(selectedNumber, openSelectedOrder) {
+        if (openSelectedOrder && selectedNumber != null) showDetails = true
+    }
 
     val active = orders.filter { it.status != OrderStatus.COMPLETED }
     val past = orders.filter { it.status == OrderStatus.COMPLETED }
@@ -147,7 +152,7 @@ fun OrdersScreen(
         }
 
         // BOTTOM NAVIGATION
-        NavigationBar(
+        if (showBottomBar) NavigationBar(
             containerColor = WhiteCream,
             tonalElevation = 4.dp
         ) {

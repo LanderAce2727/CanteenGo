@@ -51,7 +51,8 @@ fun CheckoutScreen(
     onHomeClick: () -> Unit = {},
     onMenuClick: () -> Unit = {},
     onCartClick: () -> Unit = {},
-    onOrdersClick: () -> Unit = {}
+    onOrdersClick: () -> Unit = {},
+    showBottomBar: Boolean = true
 ) {
     var name by rememberSaveable { mutableStateOf("") }
 
@@ -523,7 +524,7 @@ fun CheckoutScreen(
         }
 
         // BOTTOM NAVIGATION - SAME AS HOMESCREEN
-        NavigationBar(
+        if (showBottomBar) NavigationBar(
             containerColor = WhiteCream,
             tonalElevation = 4.dp
         ) {

@@ -56,7 +56,8 @@ fun AdminOrdersScreen(
     onNavigate: (String) -> Unit = {},
     liveOrders: List<Order> = emptyList(),
     isDemo: Boolean = true,
-    onManage: () -> Unit = {}
+    onManage: () -> Unit = {},
+    onDelete: ((String) -> Unit)? = null
 ) {
 
     // SAMPLE ORDERS - UI ONLY
@@ -150,6 +151,8 @@ fun AdminOrdersScreen(
     var selectedOrder by remember {
         mutableStateOf<AdminSampleOrder?>(null)
     }
+
+    var deleting by remember { mutableStateOf<AdminSampleOrder?>(null) }
 
     val filters = listOf(
         "All",
@@ -317,6 +320,11 @@ fun AdminOrdersScreen(
                             selectedOrder = order
                         }
                     )
+                    if (!isDemo && order.status == "Completed" && onDelete != null) {
+                        OutlinedButton(onClick = { deleting = order }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Delete completed order record")
+                        }
+                    }
                 }
             }
 
@@ -327,6 +335,14 @@ fun AdminOrdersScreen(
         AdminOrdersBottomNavigation(
             onNavigate = onNavigate
         )
+    }
+
+    deleting?.let { order ->
+        AlertDialog(onDismissRequest = { deleting = null },
+            title = { Text("Delete from admin list?") },
+            text = { Text("Remove completed order ${order.id} from the admin list? Customer history, payments, sales reports and audit records will be preserved.") },
+            confirmButton = { TextButton(onClick = { onDelete?.invoke(order.id); deleting = null }) { Text("Delete record") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } })
     }
 
     // ORDER DETAILS MODAL

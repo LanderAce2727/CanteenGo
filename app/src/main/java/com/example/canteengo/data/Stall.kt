@@ -6,7 +6,8 @@ data class Stall(
     val description: String,
     val logoBase64: String = "",
     val active: Boolean = true,
-    val isOwner: Boolean = false
+    val isOwner: Boolean = false,
+    val canManage: Boolean = isOwner
 )
 
 data class StallMenuDraft(
@@ -23,4 +24,4 @@ fun menuPriceCentavos(input: String): Int? = runCatching {
     amount.takeIf { it in 1..100000 }
 }.getOrNull()
 
-data class ServerCapabilities(val securePickup: Boolean, val tabuan: Boolean)
+data class ServerCapabilities(val securePickup: Boolean, val tabuan: Boolean, val accounts: Boolean = false)

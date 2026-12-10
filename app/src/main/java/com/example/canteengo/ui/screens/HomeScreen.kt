@@ -55,7 +55,8 @@ fun HomeScreen(
     onOrdersClick: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onFoodClick: (String) -> Unit = {},
-    onTaboanClick: () -> Unit = {}
+    onTaboanClick: () -> Unit = {},
+    showBottomBar: Boolean = true
 ) {
 
     Column(
@@ -327,7 +328,7 @@ fun HomeScreen(
         }
 
         // BOTTOM NAVIGATION
-        NavigationBar(
+        if (showBottomBar) NavigationBar(
             containerColor = WhiteCream,
             tonalElevation = 4.dp
         ) {

@@ -52,7 +52,14 @@ fun AdminScreen(
     integrationsEnabled: Boolean = false,
     integrationOutput: String = "",
     onIntegration: (String) -> Unit = {},
-    onDailyReport: (String, String) -> Unit = { _, _ -> }
+    onDailyReport: (String, String) -> Unit = { _, _ -> },
+    accountsEnabled: Boolean = false,
+    staffAccounts: List<com.example.canteengo.data.StaffAccount> = emptyList(),
+    onSaveStaff: (Long?, com.example.canteengo.data.StaffDraft, () -> Unit) -> Unit = { _, _, _ -> },
+    onRemoveStaff: (Long, () -> Unit) -> Unit = { _, _ -> },
+    onDeleteOrder: (String) -> Unit = {},
+    reportOrders: List<Order> = orders,
+    stalls: List<com.example.canteengo.data.Stall> = emptyList()
 ) {
     var selectedTab by rememberSaveable {
         mutableStateOf("Dashboard")
@@ -74,17 +81,15 @@ fun AdminScreen(
                 }
             }
             "Orders" -> AdminOrdersScreen(onNavigate = { selectedTab = it },
-                liveOrders = orders, isDemo = isDemo, onManage = onStaff)
-            "Staff" -> Column(Modifier.fillMaxSize()) {
-                if (!isDemo) Text("Staff management preview · changes here are local only.", modifier = Modifier.padding(12.dp))
-                Box(Modifier.weight(1f)) { AdminStaffScreen(onNavigate = { selectedTab = it }) }
-            }
-            "Stalls" -> Column(Modifier.fillMaxSize()) {
-                if (!isDemo) Text("Stall management preview · changes here are local only.", modifier = Modifier.padding(12.dp))
-                Box(Modifier.weight(1f)) { AdminStallsScreen(onNavigate = { selectedTab = it }) }
-            }
+                liveOrders = orders, isDemo = isDemo, onManage = onStaff,
+                onDelete = if (accountsEnabled) onDeleteOrder else null)
+            "Staff" -> AdminStaffScreen(onNavigate = { selectedTab = it },
+                isDemo = isDemo, accountsEnabled = accountsEnabled, liveStaff = staffAccounts,
+                onSaveStaff = onSaveStaff, onRemoveStaff = onRemoveStaff)
+            "Stalls" -> if (isDemo) AdminStallsScreen(onNavigate = { selectedTab = it })
+                else AdminStallDirectory(stalls, onNavigate = { selectedTab = it })
             "Reports" -> AdminReportsScreen(onNavigate = { selectedTab = it },
-                orders = orders, isDemo = isDemo, report = report, onReport = onReport,
+                orders = reportOrders, isDemo = isDemo, report = report, onReport = onReport,
                 integrationsEnabled = integrationsEnabled, integrationOutput = integrationOutput,
                 onIntegration = onIntegration, onDailyReport = onDailyReport)
         }

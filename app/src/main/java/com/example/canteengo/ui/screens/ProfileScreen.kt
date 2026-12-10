@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.canteengo.ui.theme.CanteenGoTheme
+import androidx.compose.ui.draw.clip
 
 private val ProfilePeach = Color(0xFFFFF0DC)
 private val ProfileLightPeach = Color(0xFFFFE2C2)
@@ -42,7 +43,9 @@ fun ProfileScreen(
     onNotifications: () -> Unit = {},
     onHelp: () -> Unit = {},
     onAbout: () -> Unit = {},
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    profile: com.example.canteengo.data.CustomerProfile = com.example.canteengo.data.CustomerProfile(),
+    editingEnabled: Boolean = true
 ) {
 
     Column(
@@ -105,7 +108,9 @@ fun ProfileScreen(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
+                        if (profile.photoBase64.isNotBlank()) StallImage(profile.photoBase64, "Profile picture",
+                            Modifier.size(90.dp).clip(CircleShape))
+                        else Icon(
                             imageVector = Icons.Outlined.AccountCircle,
                             contentDescription = "Profile picture",
                             tint = ProfileOrange,
@@ -114,14 +119,14 @@ fun ProfileScreen(
                     }
 
                     Text(
-                        "Student Name",
+                        profile.displayName.ifBlank { profile.username.ifBlank { "Customer" } },
                         color = ProfileBrown,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
 
                     Text(
-                        "student@school.edu",
+                        profile.googleEmail.ifBlank { profile.contactEmail.ifBlank { "Not provided" } },
                         color = ProfileMutedBrown,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -144,6 +149,7 @@ fun ProfileScreen(
 
                     OutlinedButton(
                         onClick = onEditProfile,
+                        enabled = editingEnabled,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = ProfileDarkOrange
@@ -162,6 +168,8 @@ fun ProfileScreen(
                 }
             }
 
+            if (!editingEnabled) Text("Profile editing is currently unavailable.", color = ProfileMutedBrown)
+
             // ACCOUNT INFORMATION
 
             ProfileSectionTitle("Account Information")
@@ -178,23 +186,26 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(15.dp)
                 ) {
 
+                    ProfileInfoRow(label = "Username", value = profile.username.ifBlank { "Not provided" })
+                    HorizontalDivider(color = ProfileLightPeach)
+
                     ProfileInfoRow(
                         label = "Full Name",
-                        value = "Student Name"
+                        value = profile.displayName.ifBlank { profile.username.ifBlank { "Customer" } }
                     )
 
                     HorizontalDivider(color = ProfileLightPeach)
 
                     ProfileInfoRow(
                         label = "Student ID",
-                        value = "2026-00000"
+                        value = profile.studentId.ifBlank { "Not provided" }
                     )
 
                     HorizontalDivider(color = ProfileLightPeach)
 
                     ProfileInfoRow(
                         label = "Email Address",
-                        value = "student@school.edu"
+                        value = profile.googleEmail.ifBlank { profile.contactEmail.ifBlank { "Not provided" } }
                     )
                 }
             }
@@ -297,7 +308,7 @@ fun ProfileScreen(
             }
 
             Text(
-                "DNCS • CanteenGo",
+                "DNSC • CanteenGo",
                 modifier = Modifier.fillMaxWidth(),
                 color = ProfileMutedBrown,
                 style = MaterialTheme.typography.labelSmall
@@ -423,6 +434,9 @@ private fun ProfileMenuItem(
 @Composable
 private fun ProfileScreenPreview() {
     CanteenGoTheme {
-        ProfileScreen()
+        ProfileScreen(profile = com.example.canteengo.data.CustomerProfile(
+            username = "student_demo", displayName = "Jamie Student", studentId = "2026-00123",
+            contactEmail = "student@example.test", phone = "+63 900 123 4567"
+        ))
     }
 }

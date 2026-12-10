@@ -87,7 +87,7 @@ class CanteenApi(address: String) {
 
     suspend fun capabilities(): ServerCapabilities {
         val health = JSONObject(request("GET", "/api/health"))
-        return ServerCapabilities(health.optBoolean("secure_pickup", false), health.optBoolean("tabuan", false))
+        return ServerCapabilities(health.optBoolean("secure_pickup", false), health.optBoolean("tabuan", false), health.optBoolean("accounts", false))
     }
 
     suspend fun securePickupEnabled(): Boolean =
@@ -189,10 +189,74 @@ class CanteenApi(address: String) {
 
     private fun stall(json: JSONObject) = Stall(json.getString("id"), json.getString("name"),
         json.getString("description"), json.optString("logo_base64", ""),
-        json.optBoolean("active", true), json.optBoolean("is_owner", false))
+        json.optBoolean("active", true), json.optBoolean("is_owner", false), json.optBoolean("can_manage", json.optBoolean("is_owner", false)))
 
     suspend fun updateStock(token: String, foodId: String, stock: Int) {
         request("PATCH", "/api/menu/$foodId/stock", token, JSONObject().put("stock", stock))
+    }
+
+    suspend fun profile(token: String): CustomerProfile = parseProfile(JSONObject(request("GET", "/api/profile", token)))
+
+    suspend fun saveProfile(token: String, value: CustomerProfile): CustomerProfile =
+        parseProfile(JSONObject(request("PATCH", "/api/profile", token, JSONObject()
+            .put("display_name", value.displayName).put("student_id", value.studentId)
+            .put("contact_email", value.contactEmail).put("phone", value.phone).put("photo_base64", value.photoBase64))))
+
+    private fun parseProfile(json: JSONObject) = CustomerProfile(json.getString("username"),
+        json.getString("display_name"), json.optString("student_id"), json.optString("contact_email"),
+        json.optString("phone"), json.optString("google_email"), json.optString("photo_base64"))
+
+    suspend fun notifications(token: String): List<OrderNotification> {
+        val array = JSONArray(request("GET", "/api/notifications", token))
+        return List(array.length()) {
+            val json = array.getJSONObject(it)
+            OrderNotification(json.getString("number"), json.getString("status"), json.getString("title"),
+                json.getString("message"), if (json.isNull("created_at")) null else json.getLong("created_at"),
+                json.getBoolean("unread"))
+        }
+    }
+
+    suspend fun readNotification(token: String, value: OrderNotification) {
+        request("POST", "/api/notifications/${value.number}/read", token, JSONObject().put("status", value.status))
+    }
+
+    suspend fun readAllNotifications(token: String) { request("POST", "/api/notifications/read-all", token) }
+
+    suspend fun reportOrders(token: String): List<Order> {
+        val array = JSONArray(request("GET", "/api/admin/report-orders", token))
+        return List(array.length()) { order(array.getJSONObject(it)) }
+    }
+
+    suspend fun staffAccounts(token: String): List<StaffAccount> {
+        val array = JSONArray(request("GET", "/api/admin/staff", token))
+        return List(array.length()) {
+            val json = array.getJSONObject(it)
+            StaffAccount(json.getLong("id"), json.getString("username"), json.getString("name"),
+                json.getString("job_title"), json.getString("email"), json.getString("phone"), json.getBoolean("active"))
+        }
+    }
+
+    suspend fun saveStaff(token: String, id: Long?, value: StaffDraft) {
+        val body = JSONObject().put("name", value.name).put("job_title", value.jobTitle)
+            .put("email", value.email).put("phone", value.phone).put("active", value.active)
+        if (id == null) body.put("username", value.username).put("password", value.password)
+        request(if (id == null) "POST" else "PATCH", "/api/admin/staff" + (id?.let { "/$it" } ?: ""), token, body)
+    }
+
+    suspend fun removeStaff(token: String, id: Long) { request("DELETE", "/api/admin/staff/$id", token) }
+    suspend fun archiveOrder(token: String, number: String) { request("DELETE", "/api/admin/orders/$number", token) }
+
+    suspend fun stallMembers(token: String, id: String): List<StallMember> {
+        val array = JSONArray(request("GET", "/api/stalls/$id/members", token))
+        return List(array.length()) { val json = array.getJSONObject(it); StallMember(json.getLong("id"), json.getString("username")) }
+    }
+
+    suspend fun grantStallAccess(token: String, id: String, account: String) {
+        request("POST", "/api/stalls/$id/members", token, JSONObject().put("account", account))
+    }
+
+    suspend fun revokeStallAccess(token: String, id: String, member: Long) {
+        request("DELETE", "/api/stalls/$id/members/$member", token)
     }
 
     private fun food(json: JSONObject) = FoodItem(
